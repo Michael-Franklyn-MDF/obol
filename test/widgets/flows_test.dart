@@ -7,8 +7,10 @@ import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
 import 'package:obol/ui/theme/tokens.dart';
+import 'package:obol/ui/widgets/fields.dart';
 
 const today = '2026-11-10';
+final prompt = find.text('Add a starting balance to see your progress');
 
 AppStore newStore({bool withCycle = true}) {
   final store = AppStore(store: MemoryStore(), clock: () => today);
@@ -183,6 +185,7 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Car loan');
     await tester.enterText(fields.at(1), '8000');
+    await tester.ensureVisible(find.text('Add to plan'));
     await tester.tap(find.text('Add to plan'));
     await tester.pumpAndSettle();
     expect(store.state.debts.single.name, 'Car loan');
@@ -217,6 +220,82 @@ void main() {
     expect(find.text('Car loan cleared in Feb 2027'), findsOneWidget);
     // Car loan: 5 Dec, Jan, Feb (3 × 8,000).
     expect(find.text('KSh 24,000 left'), findsOneWidget);
+  });
+
+  testWidgets('plan: debts with a starting balance show real progress', (tester) async {
+    final store = newStore()
+      ..savePlanItem(
+        const Debt(
+          id: 'a',
+          name: 'Car loan',
+          amount: 8000,
+          dayOfMonth: DayOfMonth.day(5),
+          endDate: '2027-02-05',
+          startingBalance: 96000,
+        ),
+      )
+      ..savePlanItem(
+        const Debt(
+          id: 'b',
+          name: 'HELB',
+          amount: 5000,
+          dayOfMonth: DayOfMonth.day(20),
+          endDate: '2028-06-20',
+        ),
+      );
+    await pumpApp(tester, store, location: '/plan');
+    await tester.tap(find.textContaining('Debts'));
+    await tester.pumpAndSettle();
+    // Car loan: 3 × 8,000 left of 96,000, so 72,000 (75%) paid.
+    expect(find.text('KSh 24,000 left'), findsOneWidget);
+    expect(find.text('75% paid off · KSh 72,000 of KSh 96,000'), findsOneWidget);
+    expect(find.text('75% paid off · KSh 72,000 of KSh 96,000 on 1 of 2 debts'), findsOneWidget);
+    // HELB has no starting balance yet, so its card asks for one.
+    await tester.dragUntilVisible(prompt, find.byType(ListView), const Offset(0, -200));
+    expect(prompt, findsOneWidget);
+  });
+
+  testWidgets('plan: add a starting balance to an existing debt', (tester) async {
+    final store = newStore()
+      ..savePlanItem(
+        const Debt(
+          id: 'a',
+          name: 'Car loan',
+          amount: 8000,
+          dayOfMonth: DayOfMonth.day(5),
+          endDate: '2027-02-05',
+        ),
+      );
+    await pumpApp(tester, store, location: '/plan');
+    await tester.tap(find.textContaining('Debts'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(prompt, find.byType(ListView), const Offset(0, -200));
+    expect(prompt, findsOneWidget);
+    // The whole card opens the debt; tap its name, clear of the dock.
+    await tester.tap(find.text('Car loan'));
+    await tester.pumpAndSettle();
+    final start = find.descendant(
+      of: find.ancestor(of: find.text('Starting balance (optional)'), matching: find.byType(FieldLabel)),
+      matching: find.byType(TextField),
+    );
+    final save = find.text('Save changes');
+
+    await tester.enterText(start, '0');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an amount greater than zero, or leave it blank.'), findsOneWidget);
+    expect(store.state.debts.single.startingBalance, isNull);
+
+    await tester.enterText(start, '96000');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(store.state.debts.single.startingBalance, 96000);
+    expect(store.state.debts.single.endDate, '2027-02-05');
+    // Shown on the debt-free card and on the debt's own card.
+    expect(find.text('75% paid off · KSh 72,000 of KSh 96,000'), findsNWidgets(2));
+    expect(prompt, findsNothing);
   });
 
   testWidgets('activity is a tab in the dock', (tester) async {

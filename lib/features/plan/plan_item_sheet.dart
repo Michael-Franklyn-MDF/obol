@@ -56,6 +56,12 @@ class _PlanItemFormState extends State<_PlanItemForm> {
     text: widget.item == null ? '' : formatNumber(widget.item!.amount).replaceAll(',', ''),
   );
   late final _note = TextEditingController(text: widget.item?.note ?? '');
+  late final _start = TextEditingController(
+    text: switch (widget.item) {
+      Debt(startingBalance: final double start) => formatNumber(start).replaceAll(',', ''),
+      _ => '',
+    },
+  );
   late DayOfMonth? _day = switch (widget.item) {
     RecurringExpense(:final dayOfMonth) || Debt(:final dayOfMonth) => dayOfMonth,
     _ => null,
@@ -75,6 +81,7 @@ class _PlanItemFormState extends State<_PlanItemForm> {
     _name.dispose();
     _amount.dispose();
     _note.dispose();
+    _start.dispose();
     super.dispose();
   }
 
@@ -86,12 +93,19 @@ class _PlanItemFormState extends State<_PlanItemForm> {
     return v == null || v <= 0 ? 'Enter an amount greater than zero.' : null;
   }
 
+  /// The starting balance is optional, but when given it has to be a real amount.
+  String? get _startError {
+    if (!_submitted || widget.kind != DueKind.debt || _start.text.trim().isEmpty) return null;
+    final v = parseMoney(_start.text);
+    return v == null || v <= 0 ? 'Enter an amount greater than zero, or leave it blank.' : null;
+  }
+
   String? get _dateError =>
       _submitted && widget.kind == DueKind.oneOff && _date == null ? 'Choose a due date.' : null;
 
   void _save() {
     setState(() => _submitted = true);
-    if (_nameError != null || _amountError != null || _dateError != null) return;
+    if (_nameError != null || _amountError != null || _dateError != null || _startError != null) return;
     final store = context.storeRead;
     final id = widget.item?.id ?? newId();
     final name = _name.text.trim();
@@ -106,6 +120,7 @@ class _PlanItemFormState extends State<_PlanItemForm> {
         amount: amount,
         dayOfMonth: _day,
         endDate: _endDate,
+        startingBalance: _start.text.trim().isEmpty ? null : parseMoney(_start.text),
         note: note,
       ),
     };
@@ -194,6 +209,16 @@ class _PlanItemFormState extends State<_PlanItemForm> {
             onChanged: (v) => setState(() => _date = v),
           ),
         if (widget.kind == DueKind.debt) ...[
+          const SizedBox(height: Space.l),
+          MoneyField(
+            label: 'Starting balance (optional)',
+            controller: _start,
+            helper: 'What you owed when repayments started. Obol uses it to show how much you’ve paid off.',
+            errorText: _startError,
+            onChanged: (_) {
+              if (_submitted) setState(() {});
+            },
+          ),
           const SizedBox(height: Space.l),
           DateField(
             label: 'Last payment (optional)',

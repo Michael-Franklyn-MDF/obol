@@ -119,10 +119,10 @@ class _PlanScreenState extends State<PlanScreen> {
               ],
               const SizedBox(height: Space.m),
               if (_kind == DueKind.debt && items.isNotEmpty) ...[
-                _DebtFreeCard(debts: state.debts, today: store.today),
+                _DebtFreeCard(state: state, today: store.today),
                 const SizedBox(height: Space.m),
                 for (final d in state.debts) ...[
-                  _DebtCard(debt: d, today: store.today),
+                  _DebtCard(debt: d, progress: debtProgress(state, d, store.today), today: store.today),
                   const SizedBox(height: Space.s + 2),
                 ],
               ] else if (items.isNotEmpty)
@@ -190,17 +190,18 @@ String _detail(PlanItem item) {
   return parts.join(' · ');
 }
 
-/// When the debts with an end date will all be paid off, and the next one
-/// to go. Leftover amounts are worked out from the monthly repayment and
-/// the payments left, so they are estimates.
+/// When the debts with an end date will all be paid off, the next one to
+/// go and, for debts with a starting balance, how much is paid off. Amounts
+/// left come from the monthly repayment and the payments left.
 class _DebtFreeCard extends StatelessWidget {
-  const _DebtFreeCard({required this.debts, required this.today});
-  final List<Debt> debts;
+  const _DebtFreeCard({required this.state, required this.today});
+  final AppState state;
   final String today;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final debts = state.debts;
     final left = {for (final d in debts) d: paymentsLeft(d, today)};
     final dated = [
       for (final MapEntry(key: d, value: n) in left.entries)
@@ -209,6 +210,10 @@ class _DebtFreeCard extends StatelessWidget {
     final open = dated.where((x) => x.payments > 0).toList()..sort((a, b) => a.last.compareTo(b.last));
     final allDated = dated.length == debts.length;
     final remaining = sumAmounts([for (final x in open) x.debt.amount * x.payments]);
+    final tracked = [for (final d in debts) ?debtProgress(state, d, today)];
+    final start = sumAmounts([for (final p in tracked) p.start]);
+    final paid = sumAmounts([for (final p in tracked) p.paid]);
+    final share = start > 0 ? (paid / start).clamp(0.0, 1.0) : 0.0;
 
     final String label;
     final String headline;
@@ -246,6 +251,16 @@ class _DebtFreeCard extends StatelessWidget {
               ].join(' '),
               style: Styles.small.copyWith(color: c.heroMuted),
             ),
+            if (tracked.isNotEmpty) ...[
+              const SizedBox(height: Space.l),
+              ProgressBar(value: share, semanticLabel: 'Paid off', color: c.pop, track: c.heroTrack),
+              const SizedBox(height: Space.s),
+              Text(
+                '${(share * 100).floor()}% paid off · ${formatMoney(paid)} of ${formatMoney(start)}'
+                '${tracked.length < debts.length ? ' on ${tracked.length} of ${debts.length} debts' : ''}',
+                style: Styles.small.copyWith(color: c.onHero, fontWeight: FontWeight.w600),
+              ),
+            ],
             if (open.isNotEmpty) ...[
               const SizedBox(height: Space.l),
               HeroTile(
@@ -263,10 +278,12 @@ class _DebtFreeCard extends StatelessWidget {
   }
 }
 
-/// One debt as its own card: what is left and when it clears.
+/// One debt as its own card: what is left, how much is paid off and when
+/// it clears.
 class _DebtCard extends StatelessWidget {
-  const _DebtCard({required this.debt, required this.today});
+  const _DebtCard({required this.debt, required this.progress, required this.today});
   final Debt debt;
+  final DebtProgress? progress;
   final String today;
 
   @override
@@ -274,13 +291,21 @@ class _DebtCard extends StatelessWidget {
     final c = context.colors;
     final payments = paymentsLeft(debt, today);
     final day = debt.dayOfMonth;
+    final progress = this.progress;
     final schedule =
         '${formatMoney(debt.amount)} a month'
         '${day == null ? ' · no due day yet' : (day.isLast ? ' on the last day' : ' on the ${ordinal(day.day!)}')}';
     final finish = switch (payments) {
       0 => 'Paid off',
       final int n => 'Clears ${_shortMonth(lastPaymentDate(debt)!)} · ${plural(n, 'payment')} left',
-      null => debt.endDate == null ? 'No end date' : null,
+      null when debt.endDate != null => null,
+      null when progress != null => 'No end date · counts repayments you mark paid',
+      null => 'No end date',
+    };
+    final double? leftAmount = switch ((progress, payments)) {
+      (final p?, _) when p.left > 0 => p.left,
+      (null, final int n) when n > 0 => debt.amount * n,
+      _ => null,
     };
     return Material(
       color: c.surface,
@@ -300,18 +325,35 @@ class _DebtCard extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Expanded(child: Text(debt.name.isEmpty ? 'Unnamed' : debt.name, style: Styles.bodyStrong)),
-                  if (payments != null && payments > 0) ...[
+                  if (leftAmount != null) ...[
                     const SizedBox(width: Space.m),
-                    Text(
-                      '${formatMoney(debt.amount * payments)} left',
-                      style: lora(18).copyWith(color: c.text),
-                    ),
+                    Text('${formatMoney(leftAmount)} left', style: lora(18).copyWith(color: c.text)),
                   ],
                 ],
               ),
               const SizedBox(height: 2),
               Text(schedule, style: Styles.small.copyWith(color: c.muted)),
               if (finish != null) Text(finish, style: Styles.small.copyWith(color: c.muted)),
+              const SizedBox(height: Space.m),
+              if (progress != null) ...[
+                ProgressBar(
+                  value: progress.fraction,
+                  semanticLabel: '${debt.name.isEmpty ? 'Debt' : debt.name} paid off',
+                  color: c.pop,
+                  track: c.heroTrack,
+                  height: 8,
+                ),
+                const SizedBox(height: Space.s),
+                Text(
+                  '${(progress.fraction * 100).floor()}% paid off · '
+                  '${formatMoney(progress.paid)} of ${formatMoney(progress.start)}',
+                  style: Styles.small.copyWith(color: c.text, fontWeight: FontWeight.w600),
+                ),
+              ] else
+                Text(
+                  'Add a starting balance to see your progress',
+                  style: Styles.small.copyWith(color: c.accent, fontWeight: FontWeight.w600),
+                ),
             ],
           ),
         ),

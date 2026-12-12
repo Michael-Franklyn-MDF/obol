@@ -62,8 +62,6 @@ List<Bill> unpaidBills(AppState state, String from, String to) => [
     if (!isPaid(state, due.kind, due.item.id, due.date)) due.toBill(),
 ];
 
-/// Repayments of [debt] still to come from [today] up to its end date, or
-/// null when it has no due day or no end date (no fixed finish).
 /// The date of a debt's last payment: its due day in the end date's month,
 /// or the month before when the end date comes before that due day. Null
 /// when the debt has no due day or no end date.
@@ -84,6 +82,8 @@ String? lastPaymentDate(Debt debt) {
   return date;
 }
 
+/// Repayments of [debt] still to come from [today] up to its end date, or
+/// null when it has no due day or no end date (no fixed finish).
 int? paymentsLeft(Debt debt, String today) {
   final endDate = debt.endDate;
   if (debt.dayOfMonth == null || endDate == null || !isValidDateString(today)) return null;
@@ -100,4 +100,41 @@ int? paymentsLeft(Debt debt, String today) {
     }
   }
   return count;
+}
+
+/// How far a debt is paid off, from its starting balance.
+final class DebtProgress {
+  const DebtProgress({required this.start, required this.left});
+
+  /// What was owed when repayments started.
+  final double start;
+
+  /// What is still owed.
+  final double left;
+
+  double get paid => start - left;
+
+  /// Share paid off, from 0 to 1.
+  double get fraction => start > 0 ? (paid / start).clamp(0.0, 1.0) : 0;
+}
+
+/// Progress on [debt], or null when it has no starting balance.
+///
+/// With a due day and an end date, what is left is the repayments still to
+/// come, as on the debt card. Without them there is no schedule, so what is
+/// left is the starting balance less the repayments marked paid in Obol.
+DebtProgress? debtProgress(AppState state, Debt debt, String today) {
+  final start = debt.startingBalance;
+  if (start == null || start <= 0) return null;
+  final payments = paymentsLeft(debt, today);
+  final double left;
+  if (payments != null) {
+    left = math.min(start, debt.amount * payments);
+  } else {
+    final paidCount = state.paidOccurrences
+        .where((p) => p.kind == DueKind.debt && p.itemId == debt.id)
+        .length;
+    left = math.max(0, start - debt.amount * paidCount);
+  }
+  return DebtProgress(start: start, left: left);
 }
