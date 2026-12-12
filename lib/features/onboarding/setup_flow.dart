@@ -11,6 +11,7 @@ import '../../ui/widgets/common.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/icons.dart';
 import '../plan/plan_item_sheet.dart';
+import 'onboarding_frame.dart';
 
 /// First-run setup: payday → balance → bills → first number.
 class SetupFlow extends StatefulWidget {
@@ -102,22 +103,47 @@ class _SetupFlowState extends State<SetupFlow> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: PageFrame(
+      child: OnboardingFrame(
         title: title,
         eyebrow: 'Step ${_step + 1} of $_steps',
+        progress: (_step + 1, _steps),
         onBack: _back,
-        actions: [
-          FilledButton(onPressed: _next, child: Text(_step == _steps - 1 ? 'Start using Obol' : 'Continue')),
-        ],
-        children: [
-          Semantics(
-            label: 'Step ${_step + 1} of $_steps',
-            child: ProgressBar(value: (_step + 1) / _steps),
-          ),
-          const SizedBox(height: Space.xl),
-          ...children,
-        ],
+        panel: _panel(),
+        primary: PopButton(
+          height: 54,
+          onPressed: _next,
+          child: Text(_step == _steps - 1 ? 'Start using Obol' : 'Continue'),
+        ),
+        children: children,
       ),
+    );
+  }
+
+  Widget _panel() {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Set up in about a minute.',
+          style: lora(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
+        ),
+        const SizedBox(height: 40),
+        StepList(
+          current: _step,
+          steps: const [
+            ('Payday', 'When you’re paid next, and how often.'),
+            ('Money until payday', 'What you have to last until then.'),
+            ('Bills', 'Anything due before payday.'),
+            ('Your first number', 'What’s safe to spend today.'),
+          ],
+        ),
+        const SizedBox(height: Space.xl),
+        Text(
+          'You can change any of this later in Settings.',
+          style: Styles.small.copyWith(color: c.heroMuted),
+        ),
+      ],
     );
   }
 
@@ -271,27 +297,50 @@ class _SetupFlowState extends State<SetupFlow> {
     final setup = _setup!;
     final a = allowance(configureCycle(context.store.state, setup, today), today);
     return [
-      ObolCard(
-        soft: true,
+      HeroCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Safe to spend today', style: Styles.label),
+            const HeroLabel('Safe to spend today'),
             const SizedBox(height: Space.s),
-            MoneyText(a.safe, color: a.safe < 0 ? c.danger : c.text),
-            Text(
-              '${plural(a.days, 'day')} until ${formatLongDate(setup.nextPayday)}',
-              style: Styles.small.copyWith(color: c.muted),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                formatMoney(a.safe),
+                style: Styles.hero.copyWith(color: a.safe < 0 ? c.heroDanger : c.onHero),
+              ),
             ),
+            const SizedBox(height: Space.xs),
+            Text(
+              '${plural(a.days, 'day')} until payday on ${formatLongDate(setup.nextPayday)}',
+              style: Styles.small.copyWith(color: c.heroMuted),
+            ),
+            const SizedBox(height: Space.m),
+            ProgressBar(value: a.safe > 0 ? 1 : 0, color: c.pop, track: c.heroTrack, height: 8),
           ],
         ),
       ),
-      const SizedBox(height: Space.l),
-      ValueLine('Money until payday', a.balance),
-      ValueLine(setup.reserveBills ? '− Bills set aside' : '− Bills (not set aside)', a.reserved),
-      Divider(color: c.separator),
-      ValueLine('= Free until payday', a.free, strong: true),
-      ValueLine('÷ ${plural(a.days, 'day')}', a.daily, strong: true),
+      const SizedBox(height: Space.m),
+      Container(
+        padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.l, Space.s),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('How it’s worked out', style: Styles.label.copyWith(color: c.muted)),
+            const SizedBox(height: Space.xs),
+            ValueLine('Money until payday', a.balance),
+            ValueLine(setup.reserveBills ? '− Bills set aside' : '− Bills (not set aside)', a.reserved),
+            Divider(color: c.separator),
+            ValueLine('= Free until payday', a.free, strong: true),
+            ValueLine('÷ ${plural(a.days, 'day')}', a.daily, strong: true),
+          ],
+        ),
+      ),
       const SizedBox(height: Space.l),
       if (a.free < 0)
         Text(
