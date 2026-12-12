@@ -136,6 +136,7 @@ class RowTile extends StatelessWidget {
     required this.title,
     this.detail,
     this.icon,
+    this.leading,
     this.amount,
     this.amountColor,
     this.amountPrefix = '',
@@ -148,6 +149,9 @@ class RowTile extends StatelessWidget {
   final String title;
   final String? detail;
   final IconData? icon;
+
+  /// Shown in place of [icon], such as a date badge.
+  final Widget? leading;
   final double? amount;
   final Color? amountColor;
   final String amountPrefix;
@@ -174,7 +178,10 @@ class RowTile extends StatelessWidget {
                   : const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m - 2),
               child: Row(
                 children: [
-                  if (icon != null) ...[
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: Space.m),
+                  ] else if (icon != null) ...[
                     IconTile(icon!, size: wide ? 30 : 36),
                     const SizedBox(width: Space.m),
                   ],
@@ -266,9 +273,19 @@ class EmptyState extends StatelessWidget {
 
 /// A rounded bar showing [value] from 0 to 1.
 class ProgressBar extends StatelessWidget {
-  const ProgressBar({super.key, required this.value, this.semanticLabel});
+  const ProgressBar({
+    super.key,
+    required this.value,
+    this.semanticLabel,
+    this.color,
+    this.track,
+    this.height = 10,
+  });
   final double value;
   final String? semanticLabel;
+  final Color? color;
+  final Color? track;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -278,12 +295,12 @@ class ProgressBar extends StatelessWidget {
       label: semanticLabel,
       value: '${(v * 100).round()}%',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(height / 2),
         child: SizedBox(
-          height: 10,
+          height: height,
           child: Stack(
             children: [
-              Positioned.fill(child: ColoredBox(color: c.surface)),
+              Positioned.fill(child: ColoredBox(color: track ?? c.surface)),
               TweenAnimationBuilder<double>(
                 tween: Tween(end: v),
                 duration: context.reduceMotion ? Duration.zero : const Duration(milliseconds: 600),
@@ -292,7 +309,10 @@ class ProgressBar extends StatelessWidget {
                   widthFactor: w,
                   heightFactor: 1,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(5)),
+                    decoration: BoxDecoration(
+                      color: color ?? c.accent,
+                      borderRadius: BorderRadius.circular(height / 2),
+                    ),
                   ),
                 ),
               ),
@@ -316,6 +336,7 @@ class PageFrame extends StatelessWidget {
     this.showBack = true,
     this.onBack,
     this.trailing,
+    this.bottomPadding = Space.xl,
   });
 
   final String title;
@@ -325,6 +346,9 @@ class PageFrame extends StatelessWidget {
   final bool showBack;
   final VoidCallback? onBack;
   final Widget? trailing;
+
+  /// Space under the last item, such as room for the phone dock.
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +366,7 @@ class PageFrame extends StatelessWidget {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(hPad, wide ? Space.l : Space.s, hPad, Space.xl),
+                    padding: EdgeInsets.fromLTRB(hPad, wide ? Space.l : Space.s, hPad, bottomPadding),
                     children: [
                       // On desktop a page reached from the sidebar has nothing
                       // to go back to, so it shows no Back link.
@@ -585,4 +609,172 @@ Future<T?> showObolSheet<T>(
       child: body(context, const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl)),
     ),
   );
+}
+
+/// The citron button for the main action on a screen: navy text on citron.
+class PopButton extends StatelessWidget {
+  const PopButton({super.key, required this.onPressed, required this.child, this.icon, this.height = 52});
+  final VoidCallback? onPressed;
+  final Widget child;
+  final Widget? icon;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final style = FilledButton.styleFrom(
+      backgroundColor: c.pop,
+      foregroundColor: c.onPop,
+      minimumSize: Size(48, height),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.softRadius)),
+      textStyle: Styles.bodyStrong,
+    );
+    return icon == null
+        ? FilledButton(style: style, onPressed: onPressed, child: child)
+        : FilledButton.icon(style: style, onPressed: onPressed, icon: icon, label: child);
+  }
+}
+
+/// A navy card that carries the headline number on Home and Plan.
+class HeroCard extends StatelessWidget {
+  const HeroCard({super.key, required this.child, this.onTap});
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(context.isWide ? Radii.desktopCard + 4 : 28);
+    return Material(
+      color: context.colors.hero,
+      shape: RoundedRectangleBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: const EdgeInsets.all(22), child: child),
+      ),
+    );
+  }
+}
+
+/// A small label inside a hero card, with a citron dot.
+class HeroLabel extends StatelessWidget {
+  const HeroLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: c.pop, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: Space.s),
+        Flexible(
+          child: Text(text, style: Styles.label.copyWith(color: c.heroMuted)),
+        ),
+      ],
+    );
+  }
+}
+
+/// A tile inside a hero card: a muted label over a strong value.
+class HeroTile extends StatelessWidget {
+  const HeroTile({super.key, required this.label, required this.value, this.valueColor});
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: Space.m),
+      decoration: BoxDecoration(color: c.heroTile, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
+          const SizedBox(height: 2),
+          Text(value, style: Styles.bodyStrong.copyWith(color: valueColor ?? c.onHero)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A white tile with a small label and a Lora amount.
+class StatCard extends StatelessWidget {
+  const StatCard({super.key, required this.label, required this.amount, this.color, this.onTap});
+  final String label;
+  final double amount;
+  final Color? color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Space.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Styles.small.copyWith(color: c.muted)),
+              const SizedBox(height: Space.xs),
+              MoneyText(amount, style: lora(22), color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A date shown as a small block: weekday over day number.
+class DateBadge extends StatelessWidget {
+  const DateBadge({super.key, required this.weekday, required this.day, this.alert = false});
+  final String weekday;
+  final int day;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final fg = alert ? c.danger : c.text;
+    return ExcludeSemantics(
+      child: Container(
+        width: 42,
+        constraints: const BoxConstraints(minHeight: 46),
+        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                weekday.toUpperCase(),
+                style: Styles.eyebrow.copyWith(fontSize: 10, color: alert ? c.danger : c.muted),
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('$day', style: Styles.headline.copyWith(color: fg, height: 1.15)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

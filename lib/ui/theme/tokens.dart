@@ -17,6 +17,14 @@ class ObolColors extends ThemeExtension<ObolColors> {
     required this.onDock,
     required this.active,
     required this.onActive,
+    required this.pop,
+    required this.onPop,
+    required this.hero,
+    required this.onHero,
+    required this.heroMuted,
+    required this.heroTile,
+    required this.heroTrack,
+    required this.heroDanger,
   });
 
   static const light = ObolColors(
@@ -33,6 +41,14 @@ class ObolColors extends ThemeExtension<ObolColors> {
     onDock: Color(0xFFFFFFFF),
     active: Color(0xFFF2F5F7),
     onActive: Color(0xFF102C46),
+    pop: Color(0xFFD4F05A),
+    onPop: Color(0xFF102C46),
+    hero: Color(0xFF102C46),
+    onHero: Color(0xFFFFFFFF),
+    heroMuted: Color(0xFFADBECC),
+    heroTile: Color(0xFF1B3650),
+    heroTrack: Color(0xFF24405A),
+    heroDanger: Color(0xFFFFB4AB),
   );
 
   static const dark = ObolColors(
@@ -49,6 +65,14 @@ class ObolColors extends ThemeExtension<ObolColors> {
     onDock: Color(0xFFC2D8E9),
     active: Color(0xFFC2D8E9),
     onActive: Color(0xFF0B1926),
+    pop: Color(0xFFD4F05A),
+    onPop: Color(0xFF0B1926),
+    hero: Color(0xFF1D3750),
+    onHero: Color(0xFFF2F5F7),
+    heroMuted: Color(0xFFADBECC),
+    heroTile: Color(0xFF24405A),
+    heroTrack: Color(0xFF2E4D68),
+    heroDanger: Color(0xFFFFB4AB),
   );
 
   final Color bg;
@@ -64,6 +88,22 @@ class ObolColors extends ThemeExtension<ObolColors> {
   final Color onDock;
   final Color active;
   final Color onActive;
+
+  /// The citron pop: primary actions and highlights, with [onPop] on it.
+  final Color pop;
+  final Color onPop;
+
+  /// The navy hero cards (today's allowance, debt-free date).
+  final Color hero;
+  final Color onHero;
+  final Color heroMuted;
+
+  /// Inner tiles and progress track on a hero card.
+  final Color heroTile;
+  final Color heroTrack;
+
+  /// Negative amounts on a hero card.
+  final Color heroDanger;
 
   @override
   ObolColors copyWith() => this;
@@ -86,6 +126,14 @@ class ObolColors extends ThemeExtension<ObolColors> {
       onDock: l(onDock, other.onDock),
       active: l(active, other.active),
       onActive: l(onActive, other.onActive),
+      pop: l(pop, other.pop),
+      onPop: l(onPop, other.onPop),
+      hero: l(hero, other.hero),
+      onHero: l(onHero, other.onHero),
+      heroMuted: l(heroMuted, other.heroMuted),
+      heroTile: l(heroTile, other.heroTile),
+      heroTrack: l(heroTrack, other.heroTrack),
+      heroDanger: l(heroDanger, other.heroDanger),
     );
   }
 }
@@ -154,6 +202,7 @@ TextStyle lora(double size, {double letterSpacing = 0}) => TextStyle(
 
 /// Named text styles. Money uses Lora with tabular figures.
 abstract final class Styles {
+  static final hero = lora(54, letterSpacing: -1.6);
   static final display = lora(44, letterSpacing: -1.3);
   static final displaySmall = lora(28, letterSpacing: -0.7);
   static final title = inter(28, FontWeight.w600, height: 1.28, letterSpacing: -0.8);

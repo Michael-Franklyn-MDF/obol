@@ -28,9 +28,13 @@ class HomeScreen extends StatelessWidget {
           ? null
           : IconButton.filledTonal(
               tooltip: 'Settings',
-              style: IconButton.styleFrom(backgroundColor: context.colors.surface2),
+              style: IconButton.styleFrom(
+                backgroundColor: context.colors.surface,
+                fixedSize: const Size(44, 44),
+                side: BorderSide(color: context.colors.separator),
+              ),
               onPressed: () => context.push('/settings'),
-              icon: const Icon(Icons.person_outline_rounded),
+              icon: const Icon(Icons.settings_outlined, size: 20),
             ),
     );
 
@@ -38,7 +42,12 @@ class HomeScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: a.expired
           ? [const _PaydayCard(), const SizedBox(height: Space.l), _LeftoverCard(a: a)]
-          : [_AllowanceCard(a: a), const SizedBox(height: Space.l), _FreeLine(a: a)],
+          : [
+              _AllowanceCard(a: a, payday: store.state.cycle!.nextPayday),
+              if (!wide) ...[const SizedBox(height: Space.m), const _QuickActions()],
+              const SizedBox(height: Space.m),
+              _Stats(a: a, reserveBills: store.state.cycle!.reserveBills),
+            ],
     );
     final upcoming = _ComingUp(a: a, today: store.today);
     final todayList = _Today(state: store.state, today: store.today, spent: a.spentToday);
@@ -149,8 +158,9 @@ class _LeftoverCard extends StatelessWidget {
 }
 
 class _AllowanceCard extends StatelessWidget {
-  const _AllowanceCard({required this.a});
+  const _AllowanceCard({required this.a, required this.payday});
   final Allowance a;
+  final String payday;
 
   @override
   Widget build(BuildContext context) {
@@ -164,38 +174,74 @@ class _AllowanceCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          'Safe to spend today, ${formatMoney(a.safe)}, of ${formatMoney(a.daily)} daily allowance. '
-          '${plural(a.days, 'day')} to payday. Show the calculation.',
+          'Safe to spend today, ${formatMoney(a.safe)}, of ${formatMoney(a.daily)} for today. '
+          'Spent ${formatMoney(a.spentToday)} today. Payday ${formatShortDate(payday)}, '
+          '${plural(a.days, 'day')} away. Show how it works.',
       excludeSemantics: true,
-      child: ObolCard(
-        soft: true,
+      child: HeroCard(
         onTap: () => showBreakdownSheet(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: Space.s,
+              runSpacing: Space.s,
               children: [
-                Expanded(child: Text('Safe to spend today', style: Styles.label)),
-                Icon(Icons.info_outline_rounded, size: 18, color: c.muted),
+                const HeroLabel('Safe to spend today'),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: Space.xs),
+                  decoration: BoxDecoration(
+                    color: c.heroTile,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 14, color: c.heroMuted),
+                      const SizedBox(width: Space.xs),
+                      Flexible(
+                        child: Text(
+                          'How it works',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Styles.small.copyWith(color: c.heroMuted, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: Space.s),
-            MoneyText(a.safe, color: negative ? c.danger : c.text),
-            Text('of ${formatMoney(a.daily)} daily allowance', style: Styles.small.copyWith(color: c.muted)),
             const SizedBox(height: Space.m),
-            ProgressBar(value: a.daily > 0 ? a.safe / a.daily : 0),
-            const SizedBox(height: Space.m),
-            Text(
-              'Spent ${formatMoney(a.spentToday)} today · ${plural(a.days, 'day')} to payday',
-              style: Styles.small.copyWith(color: c.muted),
-            ),
+            MoneyText(a.safe, style: Styles.hero, color: negative ? c.heroDanger : c.onHero),
+            Text('of ${formatMoney(a.daily)} for today', style: Styles.small.copyWith(color: c.heroMuted)),
+            const SizedBox(height: Space.l),
+            ProgressBar(value: a.daily > 0 ? a.safe / a.daily : 0, color: c.pop, track: c.heroTrack),
             if (message != null) ...[
-              const SizedBox(height: Space.s),
+              const SizedBox(height: Space.m),
               Text(
                 message,
-                style: Styles.small.copyWith(color: c.danger, fontWeight: FontWeight.w600),
+                style: Styles.small.copyWith(color: c.heroDanger, fontWeight: FontWeight.w600),
               ),
             ],
+            const SizedBox(height: Space.l),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: HeroTile(label: 'Spent today', value: formatMoney(a.spentToday)),
+                ),
+                const SizedBox(width: Space.s + 2),
+                Expanded(
+                  child: HeroTile(
+                    label: 'Payday · ${formatDayMonth(payday)}',
+                    value: a.days == 1 ? 'Tomorrow' : plural(a.days, 'day'),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -203,25 +249,76 @@ class _AllowanceCard extends StatelessWidget {
   }
 }
 
-class _FreeLine extends StatelessWidget {
-  const _FreeLine({required this.a});
-  final Allowance a;
+/// The two everyday actions, side by side under the hero (phones only;
+/// the desktop toolbar carries them on wide screens).
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.soft));
+    return Row(
       children: [
-        Text('Free until payday, after bills', style: Styles.small.copyWith(color: c.muted)),
-        MoneyText(a.free, style: Styles.displaySmall, color: a.free < 0 ? c.danger : c.text),
-        TextButton.icon(
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-          onPressed: () => context.push('/entry?kind=income'),
-          icon: const Icon(Icons.south_west_rounded, size: 18),
-          label: const Text('Record income received'),
+        Expanded(
+          child: PopButton(
+            height: 50,
+            onPressed: () => context.push('/entry'),
+            icon: const Icon(Icons.add_rounded, size: 20),
+            child: const Text('Add expense', maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        const SizedBox(width: Space.s + 2),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 50),
+              shape: shape,
+              side: BorderSide(color: c.separator),
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+            ),
+            onPressed: () => context.push('/entry?kind=income'),
+            icon: const Icon(Icons.south_west_rounded, size: 18),
+            label: const Text('Record income', maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// Free money until payday and what is set aside for bills, side by side.
+class _Stats extends StatelessWidget {
+  const _Stats({required this.a, required this.reserveBills});
+  final Allowance a;
+  final bool reserveBills;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final billsTotal = a.bills.fold<double>(0, (sum, b) => sum + b.amount);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: StatCard(
+              label: 'Free until payday',
+              amount: a.free,
+              color: a.free < 0 ? c.danger : null,
+              onTap: () => showBreakdownSheet(context),
+            ),
+          ),
+          const SizedBox(width: Space.s + 2),
+          Expanded(
+            child: StatCard(
+              label: reserveBills ? 'Set aside for bills' : 'Bills before payday',
+              amount: reserveBills ? a.reserved : billsTotal,
+              onTap: () => context.go('/calendar'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -248,14 +345,14 @@ class _ComingUp extends StatelessWidget {
             'No bills before payday. Add rent, loans and other commitments in Plan so they’re set aside first.',
             style: Styles.body.copyWith(color: context.colors.muted),
           ),
-          children: [for (final b in shown) BillRow(bill: b, today: today)],
+          children: [for (final b in shown) BillRow(bill: b, today: today, dateBadge: true)],
         ),
         if (a.bills.length > shown.length)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () => context.go('/calendar'),
-              child: Text('See all ${a.bills.length} bills in Calendar'),
+              child: Text('See all ${a.bills.length} in Calendar'),
             ),
           ),
       ],
@@ -291,10 +388,7 @@ class _Today extends StatelessWidget {
           ),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            onPressed: () => context.push('/activity'),
-            child: const Text('View all activity'),
-          ),
+          child: TextButton(onPressed: () => context.go('/activity'), child: const Text('View all activity')),
         ),
       ],
     );

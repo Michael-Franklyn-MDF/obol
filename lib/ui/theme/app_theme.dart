@@ -158,12 +158,13 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.accent : c.surface2,
+          (s) => s.contains(WidgetState.selected) ? c.surface : c.surface2,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.onAccent : c.text,
+          (s) => s.contains(WidgetState.selected) ? c.text : c.muted,
         ),
-        side: WidgetStatePropertyAll(BorderSide(color: c.surface2)),
+        // A tinted track with the chosen segment lifted out in white.
+        side: WidgetStatePropertyAll(BorderSide(color: c.surface2, width: 3)),
         minimumSize: WidgetStatePropertyAll(desktop ? const Size(48, 32) : const Size(48, 44)),
         textStyle: WidgetStatePropertyAll(Styles.label),
         visualDensity: desktop ? VisualDensity.compact : VisualDensity.standard,

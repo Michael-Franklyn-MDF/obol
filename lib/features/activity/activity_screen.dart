@@ -8,6 +8,7 @@ import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../home/home_screen.dart';
+import '../shell.dart';
 
 /// Everything spent and received, newest first, grouped by day.
 class ActivityScreen extends StatelessWidget {
@@ -21,10 +22,13 @@ class ActivityScreen extends StatelessWidget {
     final days = <String>{for (final x in state.dailySpend) x.date, for (final x in received) x.date}.toList()
       ..sort((a, b) => b.compareTo(a));
 
+    // A main tab: no Back link, and the dock (or the desktop toolbar)
+    // already offers Add expense.
     return PageFrame(
       title: 'Activity',
       eyebrow: 'Your money',
-      actions: [FilledButton(onPressed: () => context.push('/entry'), child: const Text('Add expense'))],
+      showBack: false,
+      bottomPadding: context.isWide ? Space.xl : dockClearance,
       children: [
         if (days.isEmpty)
           EmptyState(

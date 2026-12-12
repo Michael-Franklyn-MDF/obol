@@ -61,3 +61,23 @@ List<Bill> unpaidBills(AppState state, String from, String to) => [
   for (final due in dueItemsForRange(state, from, to))
     if (!isPaid(state, due.kind, due.item.id, due.date)) due.toBill(),
 ];
+
+/// Repayments of [debt] still to come from [today] up to its end date, or
+/// null when it has no due day or no end date (no fixed finish).
+int? paymentsLeft(Debt debt, String today) {
+  final endDate = debt.endDate;
+  if (debt.dayOfMonth == null || endDate == null || !isValidDateString(today)) return null;
+  final start = parseDateKey(today);
+  final end = parseDateKey(endDate);
+  var count = 0;
+  for (var y = start.year, m = start.month; y < end.year || (y == end.year && m <= end.month);) {
+    final date = formatDateKey(y, m, _dayForMonth(debt.dayOfMonth, y, m)!);
+    if (date.compareTo(today) >= 0 && date.compareTo(endDate) <= 0) count++;
+    m++;
+    if (m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return count;
+}

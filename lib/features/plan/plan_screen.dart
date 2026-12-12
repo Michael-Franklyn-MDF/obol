@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/calc.dart';
+import '../../domain/calendar.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
@@ -117,7 +118,14 @@ class _PlanScreenState extends State<PlanScreen> {
                 ),
               ],
               const SizedBox(height: Space.m),
-              if (items.isNotEmpty)
+              if (_kind == DueKind.debt && items.isNotEmpty) ...[
+                _DebtFreeCard(debts: state.debts, today: store.today),
+                const SizedBox(height: Space.m),
+                for (final d in state.debts) ...[
+                  _DebtCard(debt: d, today: store.today),
+                  const SizedBox(height: Space.s + 2),
+                ],
+              ] else if (items.isNotEmpty)
                 ListGroup(
                   children: [
                     for (final item in items)
@@ -180,4 +188,141 @@ String _detail(PlanItem item) {
     if (item.note.isNotEmpty) item.note,
   ];
   return parts.join(' · ');
+}
+
+/// When the debts with an end date will all be paid off, and the next one
+/// to go. Leftover amounts are worked out from the monthly repayment and
+/// the payments left, so they are estimates.
+class _DebtFreeCard extends StatelessWidget {
+  const _DebtFreeCard({required this.debts, required this.today});
+  final List<Debt> debts;
+  final String today;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final left = {for (final d in debts) d: paymentsLeft(d, today)};
+    final dated = [
+      for (final MapEntry(key: d, value: n) in left.entries)
+        if (n != null) (debt: d, payments: n),
+    ];
+    final open = dated.where((x) => x.payments > 0).toList()
+      ..sort((a, b) => a.debt.endDate!.compareTo(b.debt.endDate!));
+    final allDated = dated.length == debts.length;
+    final remaining = sumAmounts([for (final x in open) x.debt.amount * x.payments]);
+
+    final String label;
+    final String headline;
+    if (open.isEmpty && allDated) {
+      label = 'Debt-free';
+      headline = 'All cleared';
+    } else if (allDated) {
+      label = 'Debt-free by';
+      headline = formatMonthYear(open.last.debt.endDate!);
+    } else {
+      label = 'Debt-free date';
+      headline = 'Not set yet';
+    }
+
+    return Semantics(
+      container: true,
+      child: HeroCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroLabel(label),
+            const SizedBox(height: Space.s),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(headline, style: lora(40, letterSpacing: -1).copyWith(color: c.onHero)),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              [
+                if (open.isNotEmpty)
+                  'About ${formatMoney(remaining)} left on ${plural(open.length, 'debt')}'
+                      '${allDated ? '' : ' with an end date'}.',
+                if (!allDated) 'Add an end date to each debt to see when you’ll be debt-free.',
+              ].join(' '),
+              style: Styles.small.copyWith(color: c.heroMuted),
+            ),
+            if (open.isNotEmpty) ...[
+              const SizedBox(height: Space.l),
+              HeroTile(
+                label: 'Next win',
+                value:
+                    '${open.first.debt.name.isEmpty ? 'A debt' : open.first.debt.name} cleared in '
+                    '${_shortMonth(open.first.debt.endDate!)}',
+                valueColor: c.pop,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One debt as its own card: what is left and when it clears.
+class _DebtCard extends StatelessWidget {
+  const _DebtCard({required this.debt, required this.today});
+  final Debt debt;
+  final String today;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final payments = paymentsLeft(debt, today);
+    final day = debt.dayOfMonth;
+    final schedule =
+        '${formatMoney(debt.amount)} a month'
+        '${day == null ? ' · no due day yet' : (day.isLast ? ' on the last day' : ' on the ${ordinal(day.day!)}')}';
+    final finish = switch (payments) {
+      0 => 'Paid off',
+      final int n => 'Clears ${_shortMonth(debt.endDate!)} · ${plural(n, 'payment')} left',
+      null => debt.endDate == null ? 'No end date' : null,
+    };
+    return Material(
+      color: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showPlanItemSheet(context, kind: DueKind.debt, item: debt),
+        child: Padding(
+          padding: const EdgeInsets.all(Space.l),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(child: Text(debt.name.isEmpty ? 'Unnamed' : debt.name, style: Styles.bodyStrong)),
+                  if (payments != null && payments > 0) ...[
+                    const SizedBox(width: Space.m),
+                    Text(
+                      '${formatMoney(debt.amount * payments)} left',
+                      style: lora(18).copyWith(color: c.text),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(schedule, style: Styles.small.copyWith(color: c.muted)),
+              if (finish != null) Text(finish, style: Styles.small.copyWith(color: c.muted)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `Feb 2027`
+String _shortMonth(String date) {
+  final full = formatMonthYear(date);
+  return '${full.substring(0, 3)}${full.substring(full.indexOf(' '))}';
 }

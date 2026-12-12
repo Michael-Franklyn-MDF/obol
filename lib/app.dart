@@ -20,7 +20,7 @@ import 'features/shell.dart';
 import 'ui/store_scope.dart';
 import 'ui/theme/app_theme.dart';
 
-const _tabs = {'/home', '/calendar', '/plan'};
+const _tabs = {'/home', '/calendar', '/plan', '/activity'};
 
 GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObserver>? observers}) =>
     GoRouter(
@@ -52,6 +52,10 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
               path: '/plan',
               pageBuilder: (_, _) => const NoTransitionPage(child: PlanScreen()),
             ),
+            GoRoute(
+              path: '/activity',
+              pageBuilder: (_, _) => const NoTransitionPage(child: ActivityScreen()),
+            ),
           ],
         ),
         GoRoute(
@@ -64,7 +68,6 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
             ),
           ),
         ),
-        GoRoute(path: '/activity', builder: (_, _) => const ActivityScreen()),
         GoRoute(path: '/payday', builder: (_, _) => const PaydayScreen()),
         GoRoute(
           path: '/settings',

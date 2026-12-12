@@ -31,6 +31,14 @@ void main() {
         'bg/danger (danger button)': (c.bg, c.danger),
         'onDock/dock': (c.onDock, c.dock),
         'onActive/active': (c.onActive, c.active),
+        'onPop/pop': (c.onPop, c.pop),
+        'pop/hero (citron on navy)': (c.pop, c.hero),
+        'onHero/hero': (c.onHero, c.hero),
+        'heroMuted/hero': (c.heroMuted, c.hero),
+        'onHero/heroTile': (c.onHero, c.heroTile),
+        'heroMuted/heroTile': (c.heroMuted, c.heroTile),
+        'heroDanger/hero': (c.heroDanger, c.hero),
+        'pop/dock (Add button on dock)': (c.pop, c.dock),
       };
       for (final MapEntry(:key, value: (fg, bg)) in pairs.entries) {
         expect(

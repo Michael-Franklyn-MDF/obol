@@ -18,6 +18,7 @@ const _tabs = [
   _Tab('/home', 'Home', Icons.home_outlined, Icons.home_rounded),
   _Tab('/calendar', 'Calendar', Icons.calendar_month_outlined, Icons.calendar_month_rounded),
   _Tab('/plan', 'Plan', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
+  _Tab('/activity', 'Activity', Icons.history_rounded, Icons.history_rounded),
 ];
 
 /// Height reserved under tab content for the floating dock on phones.
@@ -387,6 +388,8 @@ class _Toolbar extends StatelessWidget {
                   const SizedBox(width: Space.s),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
+                      backgroundColor: c.pop,
+                      foregroundColor: c.onPop,
                       minimumSize: compact,
                       padding: pad,
                       textStyle: text,
@@ -446,7 +449,7 @@ class _Dock extends StatelessWidget {
                         padding: const EdgeInsets.all(Space.s),
                         decoration: BoxDecoration(
                           color: c.dock,
-                          borderRadius: BorderRadius.circular(36),
+                          borderRadius: BorderRadius.circular(32),
                           boxShadow: shadow,
                         ),
                         child: FittedBox(
@@ -463,11 +466,13 @@ class _Dock extends StatelessWidget {
                   ),
                   const SizedBox(width: Space.m),
                   Semantics(
+                    key: const ValueKey('dock-add'),
                     button: true,
                     label: 'Add expense',
+                    hint: 'Long press to record income',
                     excludeSemantics: true,
                     child: Material(
-                      color: c.dock,
+                      color: c.pop,
                       shape: const CircleBorder(),
                       elevation: 0,
                       child: InkWell(
@@ -479,7 +484,7 @@ class _Dock extends StatelessWidget {
                           child: SizedBox(
                             width: 64,
                             height: 64,
-                            child: Icon(Icons.add_rounded, size: 32, color: c.onDock),
+                            child: Icon(Icons.add_rounded, size: 32, color: c.onPop),
                           ),
                         ),
                       ),

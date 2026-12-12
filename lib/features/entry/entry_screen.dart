@@ -181,6 +181,21 @@ class _EntryScreenState extends State<EntryScreen> {
     _close();
   }
 
+  /// What saving would do to today's numbers, or null when there is
+  /// nothing useful to say (no amount yet, no cycle, or another day).
+  String? _impact(AppStore store, double? value) {
+    if (value == null || value <= 0 || !store.hasCycle) return null;
+    final a = store.allowanceToday;
+    if (a.expired) return null;
+    if (widget.income) return 'Free until payday becomes ${formatMoney(a.free + value)}';
+    if (_date != store.today) return null;
+    final previous = _editing != null && _editing!.date == store.today ? _editing!.amount : 0.0;
+    final after = a.safe + previous - value;
+    return after >= 0
+        ? 'Leaves ${formatMoney(after)} safe today'
+        : 'Goes ${formatMoney(-after)} over today’s allowance';
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.store;
@@ -205,6 +220,7 @@ class _EntryScreenState extends State<EntryScreen> {
         if (!didPop) _onBack();
       },
       child: Scaffold(
+        backgroundColor: c.surface,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -268,11 +284,15 @@ class _EntryScreenState extends State<EntryScreen> {
                                 ),
                                 Expanded(
                                   child: Center(
-                                    child: _AmountDisplay(
-                                      value: value,
-                                      expression: _hasOperator ? _expression : null,
-                                      error: _error,
-                                      color: widget.income ? c.text : null,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: _AmountDisplay(
+                                        value: value,
+                                        expression: _hasOperator ? _expression : null,
+                                        error: _error,
+                                        impact: _impact(store, value),
+                                        color: widget.income ? c.text : null,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -327,12 +347,19 @@ class _EntryScreenState extends State<EntryScreen> {
                                   child: AmountKeypad(onKey: _onKey),
                                 ),
                                 const SizedBox(height: Space.m),
-                                FilledButton(
+                                PopButton(
+                                  height: 56,
                                   onPressed: _save,
                                   child: Text(
                                     widget.income
                                         ? 'Record income'
-                                        : (_isEdit ? 'Save changes' : 'Add expense'),
+                                        : _isEdit
+                                        ? 'Save changes'
+                                        : (value != null && value > 0
+                                              ? 'Save ${formatMoney(value)}'
+                                              : 'Add expense'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
@@ -352,11 +379,49 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 }
 
+/// A navy pill under the amount that says what saving would leave.
+class _ImpactPill extends StatelessWidget {
+  const _ImpactPill({required this.text});
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (text == null) return const SizedBox.shrink();
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: Space.xs),
+        decoration: BoxDecoration(color: c.hero, borderRadius: BorderRadius.circular(Radii.pill)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: c.pop, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: Space.s),
+            Text(text!, style: Styles.label.copyWith(color: c.onHero)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AmountDisplay extends StatelessWidget {
-  const _AmountDisplay({required this.value, required this.expression, required this.error, this.color});
+  const _AmountDisplay({
+    required this.value,
+    required this.expression,
+    required this.error,
+    this.impact,
+    this.color,
+  });
   final double? value;
   final String? expression;
   final String? error;
+  final String? impact;
   final Color? color;
 
   @override
@@ -364,11 +429,18 @@ class _AmountDisplay extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       liveRegion: true,
-      label: 'Amount ${formatMoney(value ?? 0)}${expression != null ? ', from $expression' : ''}',
+      label:
+          'Amount ${formatMoney(value ?? 0)}${expression != null ? ', from $expression' : ''}'
+          '${error != null
+              ? '. $error'
+              : impact != null
+              ? '. $impact'
+              : ''}',
       excludeSemantics: true,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.4,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 20),
@@ -377,20 +449,28 @@ class _AmountDisplay extends StatelessWidget {
                   : Text('$expression =', style: Styles.small.copyWith(color: c.muted), maxLines: 1),
             ),
             SizedBox(
-              height: 60,
+              height: 62,
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     formatMoney(value ?? 0),
-                    style: Styles.display.copyWith(color: value == null ? c.muted : (color ?? c.text)),
+                    style: lora(
+                      56,
+                      letterSpacing: -1.6,
+                    ).copyWith(color: value == null ? c.muted : (color ?? c.text)),
                   ),
                 ),
               ),
             ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 18),
-              child: error == null ? null : Text(error!, style: Styles.small.copyWith(color: c.danger)),
+            // The error, or what saving would leave, in one slot.
+            SizedBox(
+              height: 28,
+              child: error != null
+                  ? Center(
+                      child: Text(error!, style: Styles.small.copyWith(color: c.danger)),
+                    )
+                  : _ImpactPill(text: impact),
             ),
           ],
         ),
