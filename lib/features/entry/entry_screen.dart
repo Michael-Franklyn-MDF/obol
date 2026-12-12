@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_store.dart';
 import '../../domain/amount_expression.dart';
+import '../../domain/cycle.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
@@ -189,8 +190,13 @@ class _EntryScreenState extends State<EntryScreen> {
     if (a.expired) return null;
     if (widget.income) return 'Free until payday becomes ${formatMoney(a.free + value)}';
     if (_date != store.today) return null;
-    final previous = _editing != null && _editing!.date == store.today ? _editing!.amount : 0.0;
-    final after = a.safe + previous - value;
+    // Today's number as it will be once saved, so an edit that moves an
+    // older expense to today counts its old amount correctly.
+    final after = safeAfterSaving(
+      store.state,
+      store.today,
+      DailySpend(id: _editing?.id ?? '_preview', amount: value, category: _category, date: store.today),
+    );
     return after >= 0
         ? 'Leaves ${formatMoney(after)} safe today'
         : 'Goes ${formatMoney(-after)} over today’s allowance';
