@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/dates.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
@@ -114,22 +115,46 @@ PlanItem? _findItem(AppState state, Bill bill) {
 
 /// A bill row for lists.
 class BillRow extends StatelessWidget {
-  const BillRow({super.key, required this.bill, required this.today, this.paid = false});
+  const BillRow({
+    super.key,
+    required this.bill,
+    required this.today,
+    this.paid = false,
+    this.dateBadge = false,
+  });
   final Bill bill;
   final String today;
   final bool paid;
 
+  /// Lead with a date badge, with how far off the bill is in the detail.
+  final bool dateBadge;
+
   @override
   Widget build(BuildContext context) {
     final overdue = !paid && bill.date.compareTo(today) < 0;
+    final days = daysBetween(today, bill.date);
     return RowTile(
       icon: iconForName(bill.name),
+      leading: dateBadge
+          ? DateBadge(
+              weekday: weekdayShort(mondayIndex(bill.date)),
+              day: parseDateKey(bill.date).day,
+              alert: overdue,
+            )
+          : null,
       title: bill.name,
       detail: [
-        formatRelativeDate(bill.date, today),
+        if (!dateBadge) formatRelativeDate(bill.date, today),
         labelForKind(bill.kind),
         if (paid) 'Paid',
-        if (overdue) 'Overdue',
+        if (overdue)
+          'Overdue'
+        else if (dateBadge)
+          switch (days) {
+            0 => 'Due today',
+            1 => 'Due tomorrow',
+            _ => 'In $days days',
+          },
       ].join(' · '),
       amount: bill.amount,
       strike: paid,

@@ -102,10 +102,11 @@ void main() {
     await pumpApp(tester, store);
     expect(find.text('KSh 2,350'), findsWidgets);
 
-    await tester.tap(find.bySemanticsLabel('Add expense'));
+    await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
     await tapKeys(tester, '1200');
-    await tester.tap(find.widgetWithText(FilledButton, 'Add expense'));
+    expect(find.text('Leaves KSh 1,150 safe today'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save KSh 1,200'));
     await tester.pumpAndSettle();
 
     expect(store.state.dailySpend.single.amount, 1200);
@@ -132,12 +133,12 @@ void main() {
   testWidgets('an unsaved expense draft survives leaving the screen', (tester) async {
     final store = newStore();
     await pumpApp(tester, store);
-    await tester.tap(find.bySemanticsLabel('Add expense'));
+    await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
     await tapKeys(tester, '75');
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Add expense'));
+    await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
     expect(find.text('KSh 75'), findsOneWidget);
     expect(find.text('Clear draft'), findsOneWidget);
@@ -186,6 +187,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.state.debts.single.name, 'Car loan');
     expect(store.state.debts.single.amount, 8000);
+  });
+
+  testWidgets('plan: debts show when you will be debt-free', (tester) async {
+    final store = newStore()
+      ..savePlanItem(
+        const Debt(
+          id: 'a',
+          name: 'Car loan',
+          amount: 8000,
+          dayOfMonth: DayOfMonth.day(5),
+          endDate: '2027-02-05',
+        ),
+      )
+      ..savePlanItem(
+        const Debt(
+          id: 'b',
+          name: 'HELB',
+          amount: 5000,
+          dayOfMonth: DayOfMonth.day(20),
+          endDate: '2028-06-20',
+        ),
+      );
+    await pumpApp(tester, store, location: '/plan');
+    await tester.tap(find.textContaining('Debts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Debt-free by'), findsOneWidget);
+    expect(find.text('June 2028'), findsOneWidget);
+    expect(find.text('Car loan cleared in Feb 2027'), findsOneWidget);
+    // Car loan: 5 Dec, Jan, Feb (3 × 8,000).
+    expect(find.text('KSh 24,000 left'), findsOneWidget);
+  });
+
+  testWidgets('activity is a tab in the dock', (tester) async {
+    await pumpApp(tester, newStore());
+    await tester.tap(find.bySemanticsLabel('Activity'));
+    await tester.pumpAndSettle();
+    expect(find.text('No activity yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
   });
 
   testWidgets('plan item validation explains what is missing', (tester) async {

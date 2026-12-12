@@ -112,6 +112,8 @@ class AmountKeypad extends StatelessWidget {
   );
 }
 
+double _radius(BuildContext context) => context.isWide ? context.softRadius : 18;
+
 class _Key extends StatelessWidget {
   const _Key({required this.label, required this.onTap, this.onLongPress, this.soft = false});
   final String label;
@@ -137,10 +139,11 @@ class _Key extends StatelessWidget {
       label: _semantic,
       excludeSemantics: true,
       child: Material(
-        color: soft ? c.surface2 : c.surface,
-        borderRadius: BorderRadius.circular(context.softRadius),
+        // Keys sit on the white entry sheet: porcelain numbers, tinted operators.
+        color: soft ? c.surface2 : c.bg,
+        borderRadius: BorderRadius.circular(_radius(context)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(context.softRadius),
+          borderRadius: BorderRadius.circular(_radius(context)),
           onTap: () {
             HapticFeedback.selectionClick();
             onTap();
