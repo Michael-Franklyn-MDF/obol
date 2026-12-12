@@ -272,6 +272,28 @@ void main() {
     });
   }
 
+  for (final location in ['/welcome', '/setup']) {
+    testWidgets('$location has no overflow at 200% text on a small phone', (tester) async {
+      await pumpApp(
+        tester,
+        newStore(withCycle: false),
+        size: const Size(360, 640),
+        textScale: 2,
+        location: location,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final size in [const Size(840, 600), const Size(1440, 900)]) {
+      testWidgets('$location fits a ${size.width.toInt()} px wide screen', (tester) async {
+        await pumpApp(tester, newStore(withCycle: false), size: size, location: location);
+        expect(tester.takeException(), isNull);
+        // The navy brand panel is there.
+        expect(find.text('Obol'), findsOneWidget);
+      });
+    }
+  }
+
   testWidgets('wide screens use a sidebar and toolbar', (tester) async {
     await pumpApp(tester, newStore(), size: const Size(1280, 800));
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
