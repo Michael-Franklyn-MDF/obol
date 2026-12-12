@@ -36,7 +36,7 @@ Format:    dart format lib test tool
 Analyze:   flutter analyze
 Test:      flutter test            (one file: flutter test test/path_test.dart;
                                     one test: flutter test --plain-name "name")
-Web build: flutter build web --release --base-href /salary-planner/ --no-web-resources-cdn --web-content-hash
+Web build: flutter build web --release --base-href /obol/ --no-web-resources-cdn --web-content-hash
 ```
 
 ## Code rules

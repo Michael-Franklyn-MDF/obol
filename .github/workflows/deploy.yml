@@ -45,7 +45,7 @@ jobs:
           cache: true
       # Content hashes let sw.js cache app files safely; CanvasKit is bundled
       # so the app works offline without a CDN.
-      - run: flutter build web --release --base-href /salary-planner/ --no-web-resources-cdn --web-content-hash
+      - run: flutter build web --release --base-href /obol/ --no-web-resources-cdn --web-content-hash
       - name: Drop debug symbols from the upload
         run: find build/web -name '*.symbols' -delete
       - uses: actions/upload-pages-artifact@v3

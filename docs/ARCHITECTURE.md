@@ -121,7 +121,7 @@ the web the URL follows the screen, and Android's back button works.
 
 ## Web and offline
 
-- Built with `--base-href /salary-planner/ --no-web-resources-cdn
+- Built with `--base-href /obol/ --no-web-resources-cdn
   --web-content-hash`. CanvasKit is bundled (no CDN), and app files carry
   content hashes listed in `precache_manifest.json`.
 - Flutter's own service worker is now a stub, so `web/flutter_bootstrap.js`
