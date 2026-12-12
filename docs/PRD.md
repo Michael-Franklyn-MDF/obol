@@ -9,7 +9,7 @@ pay-cycle model. v2.1 documents are in `docs/archive/`.
 Obol answers one question: **how much can I safely spend today?**
 
 - Single user (the owner), in Nairobi. Currency KES, shown as `KSh`.
-- Android, iOS and web (GitHub Pages at `/salary-planner/`, installable,
+- Android, iOS and web (GitHub Pages at `/obol/`, installable,
   works offline).
 - No backend, accounts, analytics or network calls. Data stays on the
   device.

@@ -35,8 +35,8 @@ flutter test
 ## Builds
 
 ```sh
-# Web, as deployed to https://<owner>.github.io/salary-planner/
-flutter build web --release --base-href /salary-planner/ --no-web-resources-cdn --web-content-hash
+# Web, as deployed to https://<owner>.github.io/obol/
+flutter build web --release --base-href /obol/ --no-web-resources-cdn --web-content-hash
 
 # Android
 flutter build apk --release --split-per-abi

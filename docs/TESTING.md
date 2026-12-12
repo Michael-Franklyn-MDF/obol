@@ -43,7 +43,7 @@ FLUTTER_ROOT=$(dirname $(dirname $(which flutter))) \
 
 ### Web (Chrome, then Safari on iPhone)
 
-1. Serve a release build under `/salary-planner/` (see README) and open it.
+1. Serve a release build under `/obol/` (see README) and open it.
    No console errors.
 2. DevTools → Application: manifest has no errors; `sw.js` is active.
 3. Reload once, go offline, reload again: the app opens.
