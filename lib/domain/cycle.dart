@@ -154,6 +154,17 @@ Allowance allowance(AppState state, String date) {
   );
 }
 
+/// Today's safe amount once [item] is saved: added if new, or replacing the
+/// expense with the same id. Used to preview a save before it happens.
+double safeAfterSaving(AppState state, String today, DailySpend item) {
+  final spend = [
+    for (final x in state.dailySpend)
+      if (x.id != item.id) x,
+    item,
+  ];
+  return allowance(state.copyWith(dailySpend: spend), today).safe;
+}
+
 void _stableSortByDate(List<Bill> bills) {
   final indexed = [for (var i = 0; i < bills.length; i++) (i, bills[i])];
   indexed.sort((a, b) {

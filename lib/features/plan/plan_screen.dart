@@ -204,10 +204,9 @@ class _DebtFreeCard extends StatelessWidget {
     final left = {for (final d in debts) d: paymentsLeft(d, today)};
     final dated = [
       for (final MapEntry(key: d, value: n) in left.entries)
-        if (n != null) (debt: d, payments: n),
+        if (n != null) (debt: d, payments: n, last: lastPaymentDate(d)!),
     ];
-    final open = dated.where((x) => x.payments > 0).toList()
-      ..sort((a, b) => a.debt.endDate!.compareTo(b.debt.endDate!));
+    final open = dated.where((x) => x.payments > 0).toList()..sort((a, b) => a.last.compareTo(b.last));
     final allDated = dated.length == debts.length;
     final remaining = sumAmounts([for (final x in open) x.debt.amount * x.payments]);
 
@@ -218,7 +217,7 @@ class _DebtFreeCard extends StatelessWidget {
       headline = 'All cleared';
     } else if (allDated) {
       label = 'Debt-free by';
-      headline = formatMonthYear(open.last.debt.endDate!);
+      headline = formatMonthYear(open.last.last);
     } else {
       label = 'Debt-free date';
       headline = 'Not set yet';
@@ -253,7 +252,7 @@ class _DebtFreeCard extends StatelessWidget {
                 label: 'Next win',
                 value:
                     '${open.first.debt.name.isEmpty ? 'A debt' : open.first.debt.name} cleared in '
-                    '${_shortMonth(open.first.debt.endDate!)}',
+                    '${_shortMonth(open.first.last)}',
                 valueColor: c.pop,
               ),
             ],
@@ -280,7 +279,7 @@ class _DebtCard extends StatelessWidget {
         '${day == null ? ' · no due day yet' : (day.isLast ? ' on the last day' : ' on the ${ordinal(day.day!)}')}';
     final finish = switch (payments) {
       0 => 'Paid off',
-      final int n => 'Clears ${_shortMonth(debt.endDate!)} · ${plural(n, 'payment')} left',
+      final int n => 'Clears ${_shortMonth(lastPaymentDate(debt)!)} · ${plural(n, 'payment')} left',
       null => debt.endDate == null ? 'No end date' : null,
     };
     return Material(

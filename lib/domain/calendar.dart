@@ -64,6 +64,26 @@ List<Bill> unpaidBills(AppState state, String from, String to) => [
 
 /// Repayments of [debt] still to come from [today] up to its end date, or
 /// null when it has no due day or no end date (no fixed finish).
+/// The date of a debt's last payment: its due day in the end date's month,
+/// or the month before when the end date comes before that due day. Null
+/// when the debt has no due day or no end date.
+String? lastPaymentDate(Debt debt) {
+  final endDate = debt.endDate;
+  if (debt.dayOfMonth == null || endDate == null || !isValidDateString(endDate)) return null;
+  final end = parseDateKey(endDate);
+  var (y, m) = (end.year, end.month);
+  var date = formatDateKey(y, m, _dayForMonth(debt.dayOfMonth, y, m)!);
+  if (date.compareTo(endDate) > 0) {
+    m--;
+    if (m < 1) {
+      m = 12;
+      y--;
+    }
+    date = formatDateKey(y, m, _dayForMonth(debt.dayOfMonth, y, m)!);
+  }
+  return date;
+}
+
 int? paymentsLeft(Debt debt, String today) {
   final endDate = debt.endDate;
   if (debt.dayOfMonth == null || endDate == null || !isValidDateString(today)) return null;
