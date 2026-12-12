@@ -85,6 +85,7 @@ Debt _debt(Object? raw, int index) {
     amount: safeAmount(item['amount']),
     dayOfMonth: due.dayOfMonth,
     endDate: isValidDateString(item['endDate']) ? item['endDate']! as String : null,
+    startingBalance: safeAmount(item['startingBalance']) > 0 ? safeAmount(item['startingBalance']) : null,
     note: due.note,
   );
 }

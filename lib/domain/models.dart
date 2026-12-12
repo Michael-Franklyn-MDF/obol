@@ -131,6 +131,7 @@ final class Debt extends PlanItem {
     required this.amount,
     required this.dayOfMonth,
     this.endDate,
+    this.startingBalance,
     this.note = '',
   });
 
@@ -142,6 +143,10 @@ final class Debt extends PlanItem {
   final double amount;
   final DayOfMonth? dayOfMonth;
   final String? endDate;
+
+  /// What was owed when repayments started, for payoff progress. Null for
+  /// debts saved before this existed or left blank.
+  final double? startingBalance;
   @override
   final String note;
 
@@ -155,6 +160,8 @@ final class Debt extends PlanItem {
     'amount': amount,
     'dayOfMonth': dayOfMonth?.toJson(),
     'endDate': endDate,
+    // Left out when unset, so older debts keep the exact v2 shape.
+    'startingBalance': ?startingBalance,
     'note': note,
   };
 }
