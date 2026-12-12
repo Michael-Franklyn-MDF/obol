@@ -48,7 +48,7 @@ jobs:
       - run: flutter build web --release --base-href /obol/ --no-web-resources-cdn --web-content-hash
       - name: Drop debug symbols from the upload
         run: find build/web -name '*.symbols' -delete
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
 
@@ -105,7 +105,7 @@ jobs:
       - name: Remove signing files
         if: always()
         run: rm -f "$RUNNER_TEMP/obol-release.jks" android/key.properties
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.signing.outputs.signed == 'true' && 'obol-android-apks-release-signed' || 'obol-android-apks-debug-signed' }}
           path: build/app/outputs/flutter-apk/*.apk
@@ -124,4 +124,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
