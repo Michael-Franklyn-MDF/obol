@@ -1,5 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Fixed brand colours, the same in both themes: the logo and the splash.
+/// Everything else uses [ObolColors]. The native launch screens and
+/// `web/index.html` repeat the navy.
+abstract final class Brand {
+  static const navy = Color(0xFF102C46);
+  static const paper = Color(0xFFF2F5F7);
+  static const citron = Color(0xFFD4F05A);
+  static const mist = Color(0xFFADBECC);
+}
+
 /// Obol colour roles (from the Figma build), light and dark.
 @immutable
 class ObolColors extends ThemeExtension<ObolColors> {
@@ -170,10 +180,12 @@ abstract final class Space {
 abstract final class Radii {
   static const card = 20.0;
   static const soft = 16.0;
+  static const hero = 28.0;
   static const pill = 999.0;
 
   /// Desktop (wide) corners, closer to macOS controls and grouped lists.
   static const desktopCard = 12.0;
+  static const desktopHero = 16.0;
   static const desktopSoft = 10.0;
   static const desktopControl = 8.0;
 }

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/cycle.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../../ui/motion.dart';
+import '../../ui/splash_scope.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
@@ -21,36 +23,62 @@ class HomeScreen extends StatelessWidget {
     final name = store.state.cycle?.name ?? '';
     final wide = context.isWide;
 
-    final header = PageTitle(
-      eyebrow: formatLongDate(store.today),
-      title: name.isEmpty ? 'Hello' : 'Hello, $name',
-      trailing: wide
-          ? null
-          : IconButton.filledTonal(
-              tooltip: 'Settings',
-              style: IconButton.styleFrom(
-                backgroundColor: context.colors.surface,
-                fixedSize: const Size(44, 44),
-                side: BorderSide(color: context.colors.separator),
+    final header = Rise(
+      0,
+      child: PageTitle(
+        eyebrow: formatLongDate(store.today),
+        title: name.isEmpty ? 'Hello' : 'Hello, $name',
+        trailing: wide
+            ? null
+            : TapSource(
+                color: context.colors.surface,
+                radius: 22,
+                child: IconButton.filledTonal(
+                  tooltip: 'Settings',
+                  style: IconButton.styleFrom(
+                    backgroundColor: context.colors.surface,
+                    fixedSize: const Size(44, 44),
+                    side: BorderSide(color: context.colors.separator),
+                  ),
+                  onPressed: () => context.push('/settings'),
+                  icon: const Icon(Icons.settings_outlined, size: 20),
+                ),
               ),
-              onPressed: () => context.push('/settings'),
-              icon: const Icon(Icons.settings_outlined, size: 20),
-            ),
+      ),
     );
 
     final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: a.expired
-          ? [const _PaydayCard(), const SizedBox(height: Space.l), _LeftoverCard(a: a)]
+          ? [
+              const Rise(1, child: _PaydayCard()),
+              const SizedBox(height: Space.l),
+              Rise(2, child: _LeftoverCard(a: a)),
+            ]
           : [
-              _AllowanceCard(a: a, payday: store.state.cycle!.nextPayday),
-              if (!wide) ...[const SizedBox(height: Space.m), const _QuickActions()],
+              Rise(
+                1,
+                splashTarget: true,
+                child: SplashTarget(
+                  child: _AllowanceCard(a: a, payday: store.state.cycle!.nextPayday),
+                ),
+              ),
+              if (!wide) ...[const SizedBox(height: Space.m), const Rise(2, child: _QuickActions())],
               const SizedBox(height: Space.m),
-              _Stats(a: a, reserveBills: store.state.cycle!.reserveBills),
+              Rise(
+                3,
+                child: _Stats(a: a, reserveBills: store.state.cycle!.reserveBills),
+              ),
             ],
     );
-    final upcoming = _ComingUp(a: a, today: store.today);
-    final todayList = _Today(state: store.state, today: store.today, spent: a.spentToday);
+    final upcoming = Rise(
+      4,
+      child: _ComingUp(a: a, today: store.today),
+    );
+    final todayList = Rise(
+      5,
+      child: _Today(state: store.state, today: store.today, spent: a.spentToday),
+    );
 
     return SafeArea(
       bottom: false,
@@ -215,7 +243,7 @@ class _AllowanceCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.m),
-            MoneyText(a.safe, style: Styles.hero, color: negative ? c.heroDanger : c.onHero),
+            CountingMoney(a.safe, style: Styles.hero, color: negative ? c.heroDanger : c.onHero),
             Text('of ${formatMoney(a.daily)} for today', style: Styles.small.copyWith(color: c.heroMuted)),
             const SizedBox(height: Space.l),
             ProgressBar(value: a.daily > 0 ? a.safe / a.daily : 0, color: c.pop, track: c.heroTrack),
@@ -270,16 +298,20 @@ class _QuickActions extends StatelessWidget {
         ),
         const SizedBox(width: Space.s + 2),
         Expanded(
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 50),
-              shape: shape,
-              side: BorderSide(color: c.separator),
-              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          child: TapSource(
+            color: c.surface,
+            radius: Radii.soft,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 50),
+                shape: shape,
+                side: BorderSide(color: c.separator),
+                padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              ),
+              onPressed: () => context.push('/entry?kind=income'),
+              icon: const Icon(Icons.south_west_rounded, size: 18),
+              label: const Text('Record income', maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-            onPressed: () => context.push('/entry?kind=income'),
-            icon: const Icon(Icons.south_west_rounded, size: 18),
-            label: const Text('Record income', maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ),
       ],

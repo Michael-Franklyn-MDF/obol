@@ -5,6 +5,7 @@ import '../../domain/calc.dart';
 import '../../domain/calendar.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../../ui/motion.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
@@ -46,7 +47,7 @@ class _PlanScreenState extends State<PlanScreen> {
             padding: context.isWide
                 ? const EdgeInsets.fromLTRB(Space.xxl, Space.xl, Space.xxl, 40)
                 : const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, dockClearance),
-            children: [
+            children: _rising([
               const PageTitle(eyebrow: 'Plan', title: 'A plan for your pay'),
               const SizedBox(height: Space.xl),
               if (cycle != null)
@@ -144,13 +145,18 @@ class _PlanScreenState extends State<PlanScreen> {
                 icon: const Icon(Icons.add_rounded),
                 label: Text('Add ${kindNoun(_kind)}'),
               ),
-            ],
+            ]),
           ),
         ),
       ),
     );
   }
 }
+
+/// Sections with the spacers between them, rising in pairs.
+List<Widget> _rising(List<Widget> children) => [
+  for (final (i, child) in children.indexed) Rise(i ~/ 2, child: child),
+];
 
 String _tabLabel(DueKind k) => switch (k) {
   DueKind.recurring => 'Recurring',
@@ -307,54 +313,60 @@ class _DebtCard extends StatelessWidget {
       (null, final int n) when n > 0 => debt.amount * n,
       _ => null,
     };
-    return Material(
+    return TapSource(
       color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => showPlanItemSheet(context, kind: DueKind.debt, item: debt),
-        child: Padding(
-          padding: const EdgeInsets.all(Space.l),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(child: Text(debt.name.isEmpty ? 'Unnamed' : debt.name, style: Styles.bodyStrong)),
-                  if (leftAmount != null) ...[
-                    const SizedBox(width: Space.m),
-                    Text('${formatMoney(leftAmount)} left', style: lora(18).copyWith(color: c.text)),
+      radius: context.isWide ? Radii.desktopCard : 18,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => showPlanItemSheet(context, kind: DueKind.debt, item: debt),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Expanded(
+                      child: Text(debt.name.isEmpty ? 'Unnamed' : debt.name, style: Styles.bodyStrong),
+                    ),
+                    if (leftAmount != null) ...[
+                      const SizedBox(width: Space.m),
+                      Text('${formatMoney(leftAmount)} left', style: lora(18).copyWith(color: c.text)),
+                    ],
                   ],
-                ],
-              ),
-              const SizedBox(height: 2),
-              Text(schedule, style: Styles.small.copyWith(color: c.muted)),
-              if (finish != null) Text(finish, style: Styles.small.copyWith(color: c.muted)),
-              const SizedBox(height: Space.m),
-              if (progress != null) ...[
-                ProgressBar(
-                  value: progress.fraction,
-                  semanticLabel: '${debt.name.isEmpty ? 'Debt' : debt.name} paid off',
-                  color: c.pop,
-                  track: c.heroTrack,
-                  height: 8,
                 ),
-                const SizedBox(height: Space.s),
-                Text(
-                  '${(progress.fraction * 100).floor()}% paid off · '
-                  '${formatMoney(progress.paid)} of ${formatMoney(progress.start)}',
-                  style: Styles.small.copyWith(color: c.text, fontWeight: FontWeight.w600),
-                ),
-              ] else
-                Text(
-                  'Add a starting balance to see your progress',
-                  style: Styles.small.copyWith(color: c.accent, fontWeight: FontWeight.w600),
-                ),
-            ],
+                const SizedBox(height: 2),
+                Text(schedule, style: Styles.small.copyWith(color: c.muted)),
+                if (finish != null) Text(finish, style: Styles.small.copyWith(color: c.muted)),
+                const SizedBox(height: Space.m),
+                if (progress != null) ...[
+                  ProgressBar(
+                    value: progress.fraction,
+                    semanticLabel: '${debt.name.isEmpty ? 'Debt' : debt.name} paid off',
+                    color: c.pop,
+                    track: c.heroTrack,
+                    height: 8,
+                  ),
+                  const SizedBox(height: Space.s),
+                  Text(
+                    '${(progress.fraction * 100).floor()}% paid off · '
+                    '${formatMoney(progress.paid)} of ${formatMoney(progress.start)}',
+                    style: Styles.small.copyWith(color: c.text, fontWeight: FontWeight.w600),
+                  ),
+                ] else
+                  Text(
+                    'Add a starting balance to see your progress',
+                    style: Styles.small.copyWith(color: c.accent, fontWeight: FontWeight.w600),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
