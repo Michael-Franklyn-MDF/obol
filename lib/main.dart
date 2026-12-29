@@ -15,6 +15,7 @@ Future<void> main() async {
       runApp(
         ObolApp(
           store: AppStore(store: store, initial: state, theme: theme),
+          splash: true,
         ),
       );
     case LoadFailed(:final message, :final raw):

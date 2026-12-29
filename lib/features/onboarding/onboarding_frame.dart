@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/obol_mark.dart';
 
 /// Layout shared by the welcome screen and setup.
 ///
@@ -193,21 +194,8 @@ class ObolBrand extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: c.pop, width: 3),
-            ),
-            alignment: Alignment.center,
-            child: Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(color: c.pop, shape: BoxShape.circle),
-            ),
-          ),
-          const SizedBox(width: Space.s + 2),
+          ObolMark(size: 32, coin: onHero ? c.onHero : c.text),
+          const SizedBox(width: Space.xs),
           Text(
             'Obol',
             style: Styles.headline.copyWith(

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/motion.dart';
 import '../ui/store_scope.dart';
 import '../ui/theme/app_theme.dart';
 import '../ui/theme/tokens.dart';
@@ -24,28 +25,94 @@ const _tabs = [
 /// Height reserved under tab content for the floating dock on phones.
 const dockClearance = 112.0;
 
-/// Main navigation on phones: a floating dock with an Add button. On wide
-/// screens [DesktopFrame] supplies the navigation instead, around every page.
-class AppShell extends StatelessWidget {
+/// Main navigation on phones: a floating dock with an Add button. It shrinks
+/// while you scroll down, to leave room for the page, and comes back when
+/// you scroll up. On wide screens [DesktopFrame] supplies the navigation
+/// instead, around every page.
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
 
-  int get _index => _tabs.indexWhere((t) => location.startsWith(t.path)).clamp(0, _tabs.length - 1);
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  /// Scrolling this far in one direction shrinks or restores the dock, so a
+  /// small wobble of the finger does not.
+  static const _travel = 16.0;
+
+  bool _compact = false;
+  double _scrolled = 0;
+
+  int get _index => _tabs.indexWhere((t) => widget.location.startsWith(t.path)).clamp(0, _tabs.length - 1);
+
+  @override
+  void didUpdateWidget(AppShell old) {
+    super.didUpdateWidget(old);
+    if (old.location != widget.location) {
+      _compact = false;
+      _scrolled = 0;
+    }
+  }
+
+  void _setCompact(bool value) {
+    _scrolled = 0;
+    if (value != _compact) setState(() => _compact = value);
+  }
+
+  bool _onScroll(ScrollUpdateNotification n) {
+    final m = n.metrics;
+    if (n.depth != 0 || m.axis != Axis.vertical) return false;
+    if (m.pixels <= m.minScrollExtent + 8) {
+      _setCompact(false);
+    } else if (!m.outOfRange) {
+      // Past the end is the page bouncing back, not the user turning round.
+      final delta = n.scrollDelta ?? 0;
+      _scrolled = delta.sign == _scrolled.sign ? _scrolled + delta : delta;
+      if (_scrolled.abs() >= _travel) _setCompact(_scrolled > 0);
+    }
+    return false;
+  }
+
+  /// The page became too short to scroll, so there is no scrolling back up.
+  bool _onMetrics(ScrollMetricsNotification n) {
+    if (_compact && n.depth == 0 && n.metrics.axis == Axis.vertical && n.metrics.maxScrollExtent <= 0) {
+      _setCompact(false);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (context.isWide) return child;
+    if (context.isWide) return widget.child;
 
     return Scaffold(
       body: Stack(
         children: [
-          Positioned.fill(child: child),
+          Positioned.fill(
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _onMetrics,
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: _onScroll,
+                child: widget.child,
+              ),
+            ),
+          ),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
-            child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: _Dock(index: _index)),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: _Dock(
+                index: _index,
+                // Screen readers and switches always get the whole dock.
+                compact: _compact && !MediaQuery.accessibleNavigationOf(context),
+                onExpand: () => _setCompact(false),
+              ),
+            ),
           ),
         ],
       ),
@@ -373,32 +440,40 @@ class _Toolbar extends StatelessWidget {
                   ),
                 ),
                 if (showAdd) ...[
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: compact,
-                      padding: pad,
-                      textStyle: text,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  TapSource(
+                    color: c.surface,
+                    radius: 8,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: compact,
+                        padding: pad,
+                        textStyle: text,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => router.push('/entry?kind=income'),
+                      icon: const Icon(Icons.south_west_rounded, size: 16),
+                      label: const Text('Record income'),
                     ),
-                    onPressed: () => router.push('/entry?kind=income'),
-                    icon: const Icon(Icons.south_west_rounded, size: 16),
-                    label: const Text('Record income'),
                   ),
                   const SizedBox(width: Space.s),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.pop,
-                      foregroundColor: c.onPop,
-                      minimumSize: compact,
-                      padding: pad,
-                      textStyle: text,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  TapSource(
+                    color: c.pop,
+                    radius: 8,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: c.pop,
+                        foregroundColor: c.onPop,
+                        minimumSize: compact,
+                        padding: pad,
+                        textStyle: text,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => router.push('/entry'),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add expense'),
                     ),
-                    onPressed: () => router.push('/entry'),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('Add expense'),
                   ),
                 ],
               ],
@@ -411,126 +486,202 @@ class _Toolbar extends StatelessWidget {
 }
 
 class _Dock extends StatelessWidget {
-  const _Dock({required this.index});
+  const _Dock({required this.index, required this.compact, required this.onExpand});
   final int index;
+
+  /// Shrunk to the current tab's icon and a smaller Add button.
+  final bool compact;
+  final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final duration = context.reduceMotion ? Duration.zero : motionBase;
+    final addSize = compact ? 52.0 : 64.0;
     final shadow = [
       BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 24, offset: const Offset(0, 8)),
     ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [c.bg.withValues(alpha: 0), c.bg],
-          stops: const [0, 0.5],
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: Space.l),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: Space.content),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(Space.xl, Space.m, Space.xl, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      label: 'Main navigation',
-                      child: Container(
-                        padding: const EdgeInsets.all(Space.s),
-                        decoration: BoxDecoration(
-                          color: c.dock,
-                          borderRadius: BorderRadius.circular(32),
-                          boxShadow: shadow,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final (i, t) in _tabs.indexed) _DockButton(tab: t, selected: i == index),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+    return Stack(
+      children: [
+        // Fades the page out behind the full dock only.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: compact ? 0 : 1,
+              duration: duration,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [c.bg.withValues(alpha: 0), c.bg],
+                    stops: const [0, 0.5],
                   ),
-                  const SizedBox(width: Space.m),
-                  Semantics(
-                    key: const ValueKey('dock-add'),
-                    button: true,
-                    label: 'Add expense',
-                    hint: 'Long press to record income',
-                    excludeSemantics: true,
-                    child: Material(
-                      color: c.pop,
-                      shape: const CircleBorder(),
-                      elevation: 0,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => context.push('/entry'),
-                        onLongPress: () => context.push('/entry?kind=income'),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: shadow),
-                          child: SizedBox(
-                            width: 64,
-                            height: 64,
-                            child: Icon(Icons.add_rounded, size: 32, color: c.onPop),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      ),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: Space.l),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Space.content),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Space.xl, Space.m, Space.xl, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        label: 'Main navigation',
+                        child: AnimatedContainer(
+                          key: const ValueKey('dock'),
+                          duration: duration,
+                          curve: Curves.easeOutCubic,
+                          padding: EdgeInsets.all(compact ? 2 : Space.s),
+                          decoration: BoxDecoration(
+                            color: c.dock,
+                            borderRadius: BorderRadius.circular(32),
+                            boxShadow: shadow,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final (i, t) in _tabs.indexed)
+                                  _Shrinking(
+                                    hidden: compact && i != index,
+                                    duration: duration,
+                                    child: _DockButton(
+                                      tab: t,
+                                      selected: i == index,
+                                      compact: compact,
+                                      onExpand: onExpand,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: Space.m),
+                    Semantics(
+                      key: const ValueKey('dock-add'),
+                      button: true,
+                      label: 'Add expense',
+                      hint: 'Long press to record income',
+                      excludeSemantics: true,
+                      child: TapSource(
+                        color: c.pop,
+                        radius: addSize / 2,
+                        child: AnimatedContainer(
+                          duration: duration,
+                          curve: Curves.easeOutCubic,
+                          width: addSize,
+                          height: addSize,
+                          decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: shadow),
+                          child: Material(
+                            color: c.pop,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => context.push('/entry'),
+                              onLongPress: () => context.push('/entry?kind=income'),
+                              child: Icon(Icons.add_rounded, size: compact ? 28 : 32, color: c.onPop),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
+/// Closes [child] up sideways, and takes it out of reach, while [hidden].
+class _Shrinking extends StatelessWidget {
+  const _Shrinking({required this.hidden, required this.duration, required this.child});
+  final bool hidden;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: hidden,
+    child: ExcludeSemantics(
+      excluding: hidden,
+      child: IgnorePointer(
+        ignoring: hidden,
+        child: ClipRect(
+          child: AnimatedAlign(
+            alignment: Alignment.center,
+            widthFactor: hidden ? 0 : 1,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            // Gone before the icons crowd together.
+            child: AnimatedOpacity(opacity: hidden ? 0 : 1, duration: duration * 0.4, child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class _DockButton extends StatelessWidget {
-  const _DockButton({required this.tab, required this.selected});
+  const _DockButton({
+    required this.tab,
+    required this.selected,
+    required this.compact,
+    required this.onExpand,
+  });
   final _Tab tab;
   final bool selected;
+  final bool compact;
+  final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final fg = selected ? c.onActive : c.onDock;
+    final labelled = selected && !compact;
+    final fg = labelled ? c.onActive : c.onDock;
     return Semantics(
       selected: selected,
       button: true,
-      label: tab.label,
+      label: compact ? '${tab.label}, show all tabs' : tab.label,
       excludeSemantics: true,
       child: Material(
-        color: selected ? c.active : Colors.transparent,
+        color: labelled ? c.active : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () => context.go(tab.path),
+          onTap: compact ? onExpand : () => context.go(tab.path),
           child: AnimatedSize(
             duration: context.reduceMotion ? Duration.zero : motionBase,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: selected ? Space.l : Space.m),
+                padding: EdgeInsets.symmetric(horizontal: labelled ? Space.l : Space.m),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(selected ? tab.selectedIcon : tab.icon, color: fg, size: 22),
-                    if (selected) ...[
+                    if (labelled) ...[
                       const SizedBox(width: Space.s),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 92),

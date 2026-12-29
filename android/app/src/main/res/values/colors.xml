@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background">#F2F5F7</color>
+    <!-- Launch screen: the navy the opening animation starts on, in both themes. -->
+    <color name="splash_background">#102C46</color>
+    <!-- Behind the app while it runs. -->
+    <color name="window_background">#F2F5F7</color>
 </resources>

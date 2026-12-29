@@ -6,6 +6,7 @@ import '../../domain/calendar.dart';
 import '../../domain/dates.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../../ui/motion.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
@@ -41,15 +42,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) {
     final store = context.store;
     final wide = context.isWide;
-    final grid = _MonthGrid(
-      year: _year,
-      month: _month,
-      selected: _selected,
-      onSelect: (d) => setState(() => _selected = d),
-      onShift: _shiftMonth,
-      onToday: _goToday,
+    final grid = Rise(
+      1,
+      child: _MonthGrid(
+        year: _year,
+        month: _month,
+        selected: _selected,
+        onSelect: (d) => setState(() => _selected = d),
+        onShift: _shiftMonth,
+        onToday: _goToday,
+      ),
     );
-    final agenda = _Agenda(date: _selected, state: store.state, today: store.today);
+    final agenda = Rise(
+      2,
+      child: _Agenda(date: _selected, state: store.state, today: store.today),
+    );
 
     return SafeArea(
       bottom: false,
@@ -82,7 +89,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, dockClearance),
                   children: [
-                    const PageTitle(eyebrow: 'Your month', title: 'Calendar'),
+                    const Rise(
+                      0,
+                      child: PageTitle(eyebrow: 'Your month', title: 'Calendar'),
+                    ),
                     const SizedBox(height: Space.xl),
                     grid,
                     const SizedBox(height: Space.xl),

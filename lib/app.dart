@@ -17,6 +17,8 @@ import 'features/settings/data_screen.dart';
 import 'features/settings/help_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell.dart';
+import 'features/splash.dart';
+import 'ui/motion.dart';
 import 'ui/store_scope.dart';
 import 'ui/theme/app_theme.dart';
 
@@ -36,50 +38,52 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
       routes: [
         GoRoute(path: '/', redirect: (_, _) => store.hasCycle ? '/home' : '/welcome'),
         GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-        GoRoute(path: '/setup', builder: (_, _) => const SetupFlow()),
+        GoRoute(path: '/setup', pageBuilder: (_, state) => growPage(state, const SetupFlow())),
         ShellRoute(
           builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
           routes: [
             GoRoute(
               path: '/home',
-              pageBuilder: (_, _) => const NoTransitionPage(child: HomeScreen()),
+              pageBuilder: (_, _) => const NoTransitionPage(child: RiseScope(child: HomeScreen())),
             ),
             GoRoute(
               path: '/calendar',
-              pageBuilder: (_, _) => const NoTransitionPage(child: CalendarScreen()),
+              pageBuilder: (_, _) => const NoTransitionPage(child: RiseScope(child: CalendarScreen())),
             ),
             GoRoute(
               path: '/plan',
-              pageBuilder: (_, _) => const NoTransitionPage(child: PlanScreen()),
+              pageBuilder: (_, _) => const NoTransitionPage(child: RiseScope(child: PlanScreen())),
             ),
             GoRoute(
               path: '/activity',
-              pageBuilder: (_, _) => const NoTransitionPage(child: ActivityScreen()),
+              pageBuilder: (_, _) => const NoTransitionPage(child: RiseScope(child: ActivityScreen())),
             ),
           ],
         ),
         GoRoute(
           path: '/entry',
-          pageBuilder: (context, state) => MaterialPage(
+          pageBuilder: (context, state) => growPage(
+            state,
             fullscreenDialog: true,
-            child: EntryScreen(
+            EntryScreen(
               income: state.uri.queryParameters['kind'] == 'income',
               editId: state.uri.queryParameters['id'],
             ),
           ),
         ),
-        GoRoute(path: '/payday', builder: (_, _) => const PaydayScreen()),
+        GoRoute(path: '/payday', pageBuilder: (_, state) => growPage(state, const PaydayScreen())),
         GoRoute(
           path: '/settings',
-          builder: (_, _) => const SettingsScreen(),
+          pageBuilder: (_, state) => growPage(state, const SettingsScreen()),
           routes: [
-            GoRoute(path: 'cycle', builder: (_, _) => const CycleScreen()),
-            GoRoute(path: 'categories', builder: (_, _) => const CategoriesScreen()),
-            GoRoute(path: 'data', builder: (_, _) => const DataScreen()),
-            GoRoute(path: 'help', builder: (_, _) => const HelpScreen()),
+            GoRoute(path: 'cycle', pageBuilder: (_, state) => growPage(state, const CycleScreen())),
+            GoRoute(path: 'categories', pageBuilder: (_, state) => growPage(state, const CategoriesScreen())),
+            GoRoute(path: 'data', pageBuilder: (_, state) => growPage(state, const DataScreen())),
+            GoRoute(path: 'help', pageBuilder: (_, state) => growPage(state, const HelpScreen())),
             GoRoute(
               path: 'legal/:doc',
-              builder: (_, state) => LegalScreen(privacy: state.pathParameters['doc'] == 'privacy'),
+              pageBuilder: (_, state) =>
+                  growPage(state, LegalScreen(privacy: state.pathParameters['doc'] == 'privacy')),
             ),
           ],
         ),
@@ -88,8 +92,11 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
     );
 
 class ObolApp extends StatefulWidget {
-  const ObolApp({super.key, required this.store, this.initialLocation});
+  const ObolApp({super.key, required this.store, this.initialLocation, this.splash = false});
   final AppStore store;
+
+  /// Plays the opening animation over the first page.
+  final bool splash;
   final String? initialLocation;
 
   @override
@@ -127,9 +134,16 @@ class _ObolAppState extends State<ObolApp> {
           ThemePreference.dark => ThemeMode.dark,
         },
         routerConfig: _router,
-        builder: (context, child) => SaveErrorBanner(
-          child: DesktopFrame(router: _router, modals: _modals, child: child!),
-        ),
+        builder: (context, child) {
+          final app = SaveErrorBanner(
+            child: DesktopFrame(
+              router: _router,
+              modals: _modals,
+              child: TapTracker(child: child!),
+            ),
+          );
+          return widget.splash ? SplashGate(child: app) : app;
+        },
       ),
     ),
   );

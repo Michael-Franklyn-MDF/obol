@@ -108,7 +108,18 @@ overwritten. Users move it with a backup file.
   the keypad) cap their own scaling so they stay usable.
 - `features/shell.dart`: on phones, a floating dock (Home, Calendar, Plan)
   with a separate Add button (long press: record income); at 840 px and
-  wider, a navigation rail.
+  wider, a navigation rail. The dock shrinks to the current tab's icon while
+  scrolling down and returns on scrolling up, at the top, or when tapped. It
+  keeps its size while a screen reader is on.
+- `ui/motion.dart`: pages and sheets grow from what was tapped, and fold back
+  into it (`growPage`, `GrowSurface`). Wrap tappable things in `TapSource` so
+  their shape and colour are used; anything else grows from the finger. Tabs
+  rise in section by section (`RiseScope`, `Rise`).
+- `features/splash.dart`: the opening animation. It shrinks into whichever
+  card is wrapped in `SplashTarget` (`ui/splash_scope.dart`), or fades if
+  there is none. Tapping skips it.
+- With reduced motion there is no splash, growing, rising or counting.
+- `ui/widgets/obol_mark.dart` draws the logo, for the app and for the icons.
 - Confirmations are snackbars with Undo instead of separate pages.
 
 ## Navigation
@@ -138,9 +149,9 @@ the web the URL follows the screen, and Android's back button works.
 ## Platforms
 
 - Android: application id `io.github.michaelfranklyn.obol`, adaptive icon,
-  light/dark launch screen and Android 12 splash. Release signing reads
+  navy launch screen and Android 12 splash. Release signing reads
   `android/key.properties` (not committed), falling back to the debug key.
-- iOS: bundle id `io.github.michaelfranklyn.obol`, light/dark launch
+- iOS: bundle id `io.github.michaelfranklyn.obol`, navy launch
   background. Device builds need the owner's Apple developer team.
 - Icons are drawn by `tool/render_icons_test.dart`
   (`flutter test tool/render_icons_test.dart` rewrites every icon file).

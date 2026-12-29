@@ -91,6 +91,12 @@ destructive actions. Every text colour meets WCAG AA in both themes. Phones
 get a floating dock with a separate Add button; tablets and desktops get a
 navigation rail and two-column layouts.
 
+The logo is a coin in six equal pieces with today's piece lifted out: six
+obols made a drachma. The app opens by dealing the pieces, then the navy
+shrinks into the "Safe to spend" card. Screens and sheets grow from what was
+tapped, tabs rise into place, and the dock shrinks while scrolling down. All
+of it follows the system's reduced motion setting.
+
 ## 7. Data
 
 - Stored as one JSON document (schema v4) under `salary-planner-v1`; the

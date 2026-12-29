@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/format.dart';
+import '../motion.dart';
+import '../splash_scope.dart';
 import '../theme/tokens.dart';
 
 /// Money in Lora with tabular figures. Shrinks to fit rather than wrapping.
@@ -26,6 +28,77 @@ class MoneyText extends StatelessWidget {
         ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: text)
         : text;
   }
+}
+
+/// A [MoneyText] that counts to its new amount when it changes. On the first
+/// page of a launch it counts up from zero as the splash lands on it.
+class CountingMoney extends StatefulWidget {
+  const CountingMoney(this.amount, {super.key, this.style, this.color});
+  final double amount;
+  final TextStyle? style;
+  final Color? color;
+
+  @override
+  State<CountingMoney> createState() => _CountingMoneyState();
+}
+
+class _CountingMoneyState extends State<CountingMoney> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, value: 1, duration: _countDuration);
+  static const _countDuration = Duration(milliseconds: 900);
+  late double _from = widget.amount;
+  SplashController? _splash;
+
+  double get _shown {
+    final t = Curves.easeOutQuart.transform(_controller.value);
+    // Whole shillings on the way; the exact amount at the end.
+    return t == 1 ? widget.amount : (_from + (widget.amount - _from) * t).roundToDouble();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final splash = SplashScope.maybeOf(context);
+    if (_splash != null || splash == null || splash.leaving) return;
+    _splash = splash..addListener(_onSplash);
+    _from = 0;
+    _controller.value = 0;
+  }
+
+  void _onSplash() {
+    if (!_splash!.leaving) return;
+    _splash!.removeListener(_onSplash);
+    // As the navy lands on the card.
+    _controller
+      ..duration = const Duration(milliseconds: 1300)
+      ..forward().whenComplete(() => _controller.duration = _countDuration);
+  }
+
+  @override
+  void didUpdateWidget(CountingMoney old) {
+    super.didUpdateWidget(old);
+    if (old.amount == widget.amount) return;
+    final t = Curves.easeOutQuart.transform(_controller.value);
+    _from = (_from + (old.amount - _from) * t).roundToDouble();
+    if (_splash != null && !_splash!.leaving) return;
+    if (context.reduceMotion) {
+      _controller.value = 1;
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _splash?.removeListener(_onSplash);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    builder: (context, _) => MoneyText(_shown, style: widget.style, color: widget.color),
+  );
 }
 
 /// Small uppercase label above titles and sections.
@@ -82,16 +155,20 @@ class ObolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(soft ? context.softRadius : context.cardRadius);
-    return Material(
+    return TapSource(
       color: soft ? c.surface2 : c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: soft ? BorderSide.none : BorderSide(color: c.separator),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding ?? const EdgeInsets.all(Space.l), child: child),
+      radius: soft ? context.softRadius : context.cardRadius,
+      child: Material(
+        color: soft ? c.surface2 : c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: soft ? BorderSide.none : BorderSide(color: c.separator),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding ?? const EdgeInsets.all(Space.l), child: child),
+        ),
       ),
     );
   }
@@ -168,57 +245,61 @@ class RowTile extends StatelessWidget {
       child: Semantics(
         button: onTap != null,
         label: semanticLabel,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: wide ? 48 : 60),
-            child: Padding(
-              padding: wide
-                  ? const EdgeInsets.symmetric(horizontal: Space.m + 2, vertical: Space.s)
-                  : const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m - 2),
-              child: Row(
-                children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: Space.m),
-                  ] else if (icon != null) ...[
-                    IconTile(icon!, size: wide ? 30 : 36),
-                    const SizedBox(width: Space.m),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: Styles.bodyStrong.copyWith(
-                            decoration: strike ? TextDecoration.lineThrough : null,
-                            color: strike ? c.muted : c.text,
+        child: TapSource(
+          color: c.surface,
+          radius: 0,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: wide ? 48 : 60),
+              child: Padding(
+                padding: wide
+                    ? const EdgeInsets.symmetric(horizontal: Space.m + 2, vertical: Space.s)
+                    : const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m - 2),
+                child: Row(
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: Space.m),
+                    ] else if (icon != null) ...[
+                      IconTile(icon!, size: wide ? 30 : 36),
+                      const SizedBox(width: Space.m),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            title,
+                            style: Styles.bodyStrong.copyWith(
+                              decoration: strike ? TextDecoration.lineThrough : null,
+                              color: strike ? c.muted : c.text,
+                            ),
                           ),
-                        ),
-                        if (detail != null && detail!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(detail!, style: Styles.small.copyWith(color: c.muted)),
+                          if (detail != null && detail!.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(detail!, style: Styles.small.copyWith(color: c.muted)),
+                          ],
                         ],
-                      ],
-                    ),
-                  ),
-                  if (amount != null) ...[
-                    const SizedBox(width: Space.m),
-                    Text(
-                      '$amountPrefix${formatMoney(amount!)}',
-                      style: Styles.bodyStrong.copyWith(
-                        color: amountColor ?? (strike ? c.muted : c.text),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        decoration: strike ? TextDecoration.lineThrough : null,
                       ),
                     ),
+                    if (amount != null) ...[
+                      const SizedBox(width: Space.m),
+                      Text(
+                        '$amountPrefix${formatMoney(amount!)}',
+                        style: Styles.bodyStrong.copyWith(
+                          color: amountColor ?? (strike ? c.muted : c.text),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          decoration: strike ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                    ],
+                    if (trailing != null) ...[const SizedBox(width: Space.s), trailing!],
+                    if (onTap != null && amount == null && trailing == null)
+                      Icon(Icons.chevron_right_rounded, color: c.muted),
                   ],
-                  if (trailing != null) ...[const SizedBox(width: Space.s), trailing!],
-                  if (onTap != null && amount == null && trailing == null)
-                    Icon(Icons.chevron_right_rounded, color: c.muted),
-                ],
+                ),
               ),
             ),
           ),
@@ -384,10 +465,13 @@ class PageFrame extends StatelessWidget {
                         const SizedBox(height: Space.s),
                       ] else ...[
                         const SizedBox(height: Space.s),
-                        PageTitle(title: title, eyebrow: eyebrow, trailing: trailing),
+                        Rise(
+                          0,
+                          child: PageTitle(title: title, eyebrow: eyebrow, trailing: trailing),
+                        ),
                         const SizedBox(height: Space.xl - 4),
                       ],
-                      ...children,
+                      for (final (i, child) in children.indexed) Rise(i + 1, child: child),
                     ],
                   ),
                 ),
@@ -564,51 +648,180 @@ void showMessage(BuildContext context, String message, {VoidCallback? onUndo}) {
   );
 }
 
-/// Opens a scrollable bottom sheet with a title, sized to its content.
+/// Opens a scrollable sheet with a title, sized to its content. It grows
+/// from what was tapped: to the bottom of the screen on phones, to a centred
+/// dialog on desktop, as a Mac app would show a sheet.
 Future<T?> showObolSheet<T>(
   BuildContext context, {
   required String title,
   String? eyebrow,
   required WidgetBuilder builder,
 }) {
-  Widget body(BuildContext context, EdgeInsets padding) => SingleChildScrollView(
-    padding: padding,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        PageTitle(title: title, eyebrow: eyebrow),
-        const SizedBox(height: Space.l),
-        Builder(builder: builder),
-      ],
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  final wide = context.isWide;
+  final body = _SheetBody(title: title, eyebrow: eyebrow, builder: builder);
+  return navigator.push(
+    GrowPopupRoute<T>(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      builder: (context, animation) => themes.wrap(
+        wide
+            ? _DialogSheet(animation: animation, child: body)
+            : _BottomSheet(animation: animation, label: title, child: body),
+      ),
     ),
   );
+}
 
-  // Desktop: a centred dialog, as a Mac app would show a sheet.
-  if (context.isWide) {
-    return showDialog<T>(
-      context: context,
-      useRootNavigator: true,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(Space.xl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: body(context, const EdgeInsets.all(Space.xl)),
+class _SheetBody extends StatelessWidget {
+  const _SheetBody({required this.title, required this.eyebrow, required this.builder});
+  final String title;
+  final String? eyebrow;
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      PageTitle(title: title, eyebrow: eyebrow),
+      const SizedBox(height: Space.l),
+      Builder(builder: builder),
+    ],
+  );
+}
+
+class _DialogSheet extends StatelessWidget {
+  const _DialogSheet({required this.animation, required this.child});
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.surface;
+    final radius = BorderRadius.circular(context.cardRadius);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(Space.xl),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: GrowSurface(
+          animation: animation,
+          color: color,
+          borderRadius: radius,
+          child: Material(
+            color: color,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: SingleChildScrollView(padding: const EdgeInsets.all(Space.xl), child: child),
+          ),
         ),
       ),
     );
   }
+}
 
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    useRootNavigator: true,
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: body(context, const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl)),
-    ),
-  );
+/// A sheet at the bottom of the screen that can be dragged down to close.
+class _BottomSheet extends StatefulWidget {
+  const _BottomSheet({required this.animation, required this.label, required this.child});
+  final Animation<double> animation;
+  final String label;
+  final Widget child;
+
+  @override
+  State<_BottomSheet> createState() => _BottomSheetState();
+}
+
+class _BottomSheetState extends State<_BottomSheet> {
+  double _drag = 0;
+  bool _dragging = false;
+
+  void _onDragEnd(DragEndDetails details) {
+    final height = context.size?.height ?? 0;
+    if ((details.primaryVelocity ?? 0) > 700 || _drag > height * 0.2) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _drag = 0;
+        _dragging = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    const radius = BorderRadius.vertical(top: Radius.circular(Radii.card));
+    final sheet = GrowSurface(
+      animation: widget.animation,
+      color: c.bg,
+      borderRadius: radius,
+      child: Material(
+        color: c.bg,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+              button: true,
+              onTap: () => Navigator.pop(context),
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(color: c.separator, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
+                child: widget.child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: Space.content),
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: widget.label,
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                onVerticalDragStart: (_) => _dragging = true,
+                onVerticalDragUpdate: (d) =>
+                    setState(() => _drag = (_drag + (d.primaryDelta ?? 0)).clamp(0, double.infinity)),
+                onVerticalDragEnd: _onDragEnd,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: _drag),
+                  duration: _dragging || context.reduceMotion ? Duration.zero : motionBase,
+                  curve: Curves.easeOutCubic,
+                  builder: (context, y, child) => Transform.translate(offset: Offset(0, y), child: child),
+                  child: sheet,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The citron button for the main action on a screen: navy text on citron.
@@ -629,9 +842,13 @@ class PopButton extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.softRadius)),
       textStyle: Styles.bodyStrong,
     );
-    return icon == null
-        ? FilledButton(style: style, onPressed: onPressed, child: child)
-        : FilledButton.icon(style: style, onPressed: onPressed, icon: icon, label: child);
+    return TapSource(
+      color: c.pop,
+      radius: context.softRadius,
+      child: icon == null
+          ? FilledButton(style: style, onPressed: onPressed, child: child)
+          : FilledButton.icon(style: style, onPressed: onPressed, icon: icon, label: child),
+    );
   }
 }
 
@@ -643,14 +860,18 @@ class HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(context.isWide ? Radii.desktopCard + 4 : 28);
-    return Material(
+    final radius = BorderRadius.circular(context.isWide ? Radii.desktopHero : Radii.hero);
+    return TapSource(
       color: context.colors.hero,
-      shape: RoundedRectangleBorder(borderRadius: radius),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: const EdgeInsets.all(22), child: child),
+      radius: context.isWide ? Radii.desktopHero : Radii.hero,
+      child: Material(
+        color: context.colors.hero,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.all(22), child: child),
+        ),
       ),
     );
   }
@@ -717,23 +938,27 @@ class StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
+    return TapSource(
       color: c.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.l),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Styles.small.copyWith(color: c.muted)),
-              const SizedBox(height: Space.xs),
-              MoneyText(amount, style: lora(22), color: color),
-            ],
+      radius: context.isWide ? Radii.desktopCard : 18,
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(Space.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Styles.small.copyWith(color: c.muted)),
+                const SizedBox(height: Space.xs),
+                MoneyText(amount, style: lora(22), color: color),
+              ],
+            ),
           ),
         ),
       ),
