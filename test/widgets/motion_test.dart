@@ -85,7 +85,7 @@ void main() {
       expect(tester.getSize(dock), full);
       await tester.tap(find.bySemanticsLabel('Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('A plan for your pay'), findsOneWidget);
+      expect(find.text('Next payday Sat 28 Nov'), findsOneWidget);
     });
 
     testWidgets('stays whole at the end of a page that bounces', (tester) async {

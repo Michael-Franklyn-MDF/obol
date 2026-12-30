@@ -951,9 +951,19 @@ class PopButton extends StatelessWidget {
 /// towards the bottom. With [glow] its lower edge is bright; only put tiles
 /// there, as plain text would not stand out enough.
 class HeroPanel extends StatelessWidget {
-  const HeroPanel({super.key, required this.child, this.glow = true, this.padding, this.onTap});
+  const HeroPanel({
+    super.key,
+    required this.child,
+    this.glow = true,
+    this.shadow = true,
+    this.padding,
+    this.onTap,
+  });
   final Widget child;
   final bool glow;
+
+  /// The soft light around a main panel in the dark theme.
+  final bool shadow;
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
 
@@ -968,7 +978,7 @@ class HeroPanel extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: radius,
-          boxShadow: glow
+          boxShadow: shadow
               ? [BoxShadow(color: c.heroShadow, blurRadius: 60, offset: const Offset(0, 20))]
               : null,
         ),
@@ -1022,7 +1032,7 @@ class HeroCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => HeroPanel(glow: false, onTap: onTap, child: child);
+  Widget build(BuildContext context) => HeroPanel(glow: false, shadow: false, onTap: onTap, child: child);
 }
 
 /// A pill button on a blue panel. [selected] fills it white; [dark] suits
@@ -1053,6 +1063,7 @@ class HeroPill extends StatelessWidget {
     final fg = on ? c.heroTop : c.onHero;
     final bg = on ? c.onHero : (dark ? c.heroTile : c.heroPill);
     return Semantics(
+      container: true,
       button: true,
       selected: selected,
       label: semanticLabel ?? label,

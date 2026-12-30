@@ -1,3 +1,4 @@
+import 'dates.dart';
 import 'models.dart';
 import 'money.dart';
 
@@ -59,4 +60,17 @@ Summary calculateSummary(AppState state, String today) {
     spentThisMonth: spentThisMonth,
     remainingToSpend: roundMoney(remaining - spentThisMonth),
   );
+}
+
+/// What was spent on each of the last [days] days, oldest first and ending
+/// [today]. Days with nothing spent are 0.
+List<({String date, double total})> spentPerDay(AppState state, String today, {int days = 7}) {
+  final totals = <String, double>{};
+  for (final x in state.dailySpend) {
+    totals[x.date] = (totals[x.date] ?? 0) + x.amount;
+  }
+  return [
+    for (var i = days - 1; i >= 0; i--)
+      (date: addDays(today, -i), total: roundMoney(totals[addDays(today, -i)] ?? 0)),
+  ];
 }

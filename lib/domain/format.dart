@@ -58,6 +58,14 @@ String formatNumber(double amount) {
   return body == '0' ? '0' : (negative ? '-$body' : body);
 }
 
+/// A short figure for tight spaces: `2,400`, then `125k` and `1.2M`.
+String formatCompact(double amount) {
+  final size = amount.abs();
+  if (size < 99999.5) return formatNumber(amount.roundToDouble());
+  if (size < 999500) return '${formatNumber((amount / 1000).roundToDouble())}k';
+  return '${formatNumber((amount / 100000).roundToDouble() / 10)}M';
+}
+
 /// `Tue 20 Oct`
 String formatShortDate(String date) {
   final d = parseDateKey(date);

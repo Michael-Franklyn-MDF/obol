@@ -17,6 +17,23 @@ Future<void> showBillSheet(BuildContext context, Bill bill) => showObolSheet<voi
   builder: (sheetContext) => _BillDetails(bill: bill, hostContext: context),
 );
 
+/// Records [bill] as paid and says what is safe now, with Undo.
+void markBillPaid(BuildContext context, Bill bill) {
+  final store = context.storeRead;
+  final before = store.markPaid(bill);
+  showMessage(
+    context,
+    '${bill.name} paid · ${formatMoney(store.allowanceToday.safe)} safe today',
+    onUndo: () => store.restore(before),
+  );
+}
+
+/// Takes back [markBillPaid].
+void markBillUnpaid(BuildContext context, Bill bill) {
+  context.storeRead.unmarkPaid(bill);
+  showMessage(context, '${bill.name} marked as not paid');
+}
+
 class _BillDetails extends StatelessWidget {
   const _BillDetails({required this.bill, required this.hostContext});
   final Bill bill;
@@ -64,22 +81,16 @@ class _BillDetails extends StatelessWidget {
         if (paid)
           OutlinedButton(
             onPressed: () {
-              store.unmarkPaid(bill);
               Navigator.pop(context);
-              showMessage(hostContext, '${bill.name} marked as not paid');
+              markBillUnpaid(hostContext, bill);
             },
             child: const Text('Mark as not paid'),
           )
         else
           FilledButton(
             onPressed: () {
-              final before = store.markPaid(bill);
               Navigator.pop(context);
-              showMessage(
-                hostContext,
-                '${bill.name} paid · ${formatMoney(store.allowanceToday.safe)} safe today',
-                onUndo: () => store.restore(before),
-              );
+              markBillPaid(hostContext, bill);
             },
             child: const Text('Mark as paid'),
           ),
@@ -121,6 +132,7 @@ class BillRow extends StatelessWidget {
     required this.today,
     this.paid = false,
     this.dateBadge = false,
+    this.showDate = true,
   });
   final Bill bill;
   final String today;
@@ -128,6 +140,9 @@ class BillRow extends StatelessWidget {
 
   /// Lead with a date badge, with how far off the bill is in the detail.
   final bool dateBadge;
+
+  /// Leave the date out under a heading that already gives it.
+  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +159,7 @@ class BillRow extends StatelessWidget {
           : null,
       title: bill.name,
       detail: [
-        if (!dateBadge) formatRelativeDate(bill.date, today),
+        if (!dateBadge && showDate) formatRelativeDate(bill.date, today),
         labelForKind(bill.kind),
         if (paid) 'Paid',
         if (overdue)

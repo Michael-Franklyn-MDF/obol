@@ -250,6 +250,81 @@ void main() {
     expect(find.text('Rent'), findsOneWidget);
   });
 
+  testWidgets('calendar: mark a bill paid from its day, and take it back', (tester) async {
+    final store = newStore();
+    await pumpApp(tester, store, location: '/calendar');
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Friday 20 November, bill due')));
+    await tester.pumpAndSettle();
+    expect(find.text('KSh 45,000 due'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Mark Rent as paid'));
+    await tester.pumpAndSettle();
+    expect(store.allowanceToday.reserved, 0);
+    expect(find.textContaining('Rent paid'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.allowanceToday.reserved, 45000);
+  });
+
+  testWidgets('calendar: a paid bill can be marked as not paid', (tester) async {
+    final store = newStore();
+    store.markPaid(store.allowanceToday.bills.single);
+    await pumpApp(tester, store, location: '/calendar');
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Friday 20 November, bills paid')));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Rent is paid. Mark as not paid'));
+    await tester.pumpAndSettle();
+    expect(store.allowanceToday.reserved, 45000);
+  });
+
+  testWidgets('calendar: change month and come back to today', (tester) async {
+    await pumpApp(tester, newStore(), location: '/calendar');
+    expect(find.bySemanticsLabel('Go to today'), findsNothing);
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    // Next month's rent is not part of this pay cycle, so no quick button.
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^Sunday 20 December')));
+    await tester.pumpAndSettle();
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Mark paid'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Go to today'));
+    await tester.pumpAndSettle();
+    expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('activity: the last seven days are read out one by one', (tester) async {
+    final store = newStore()
+      ..saveSpend(amount: 300, category: 'cat-food', date: today)
+      ..saveSpend(amount: 200, category: 'cat-food', date: '2026-11-08');
+    await pumpApp(tester, store, location: '/activity');
+    expect(find.bySemanticsLabel('Today, KSh 300 spent'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sunday 8 November, KSh 200 spent'), findsOneWidget);
+    expect(find.bySemanticsLabel('Monday 9 November, KSh 0 spent'), findsOneWidget);
+    expect(find.text('KSh 500', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('plan: choose a day to see what its bill leaves', (tester) async {
+    await pumpApp(tester, newStore(), location: '/plan');
+    expect(find.text('Rent, KSh 45,000'), findsOneWidget);
+    expect(find.text('leaves KSh 42,300'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Payday, Sat 28 Nov')));
+    await tester.pumpAndSettle();
+    expect(find.text('KSh 42,300 after bills'), findsOneWidget);
+  });
+
+  testWidgets('plan: says how short the money is', (tester) async {
+    final store = newStore()
+      ..savePlanItem(const OneOffCost(id: 'x', name: 'Laptop', amount: 50000, date: '2026-11-25'));
+    await pumpApp(tester, store, location: '/plan');
+    await tester.tap(find.bySemanticsLabel(RegExp('^Wednesday 25 November, Laptop')));
+    await tester.pumpAndSettle();
+    expect(find.text('short by KSh 7,700'), findsOneWidget);
+  });
+
   testWidgets('plan: add a debt', (tester) async {
     final store = newStore();
     await pumpApp(tester, store, location: '/plan');
@@ -346,6 +421,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.dragUntilVisible(prompt, find.byType(ListView), const Offset(0, -200));
     expect(prompt, findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     // The whole card opens the debt; tap its name, clear of the dock.
     await tester.tap(find.text('Car loan'));
     await tester.pumpAndSettle();

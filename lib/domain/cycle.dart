@@ -165,6 +165,40 @@ double safeAfterSaving(AppState state, String today, DailySpend item) {
   return allowance(state.copyWith(dailySpend: spend), today).safe;
 }
 
+/// The bills paid on one day on the way to payday.
+final class BalanceStep {
+  const BalanceStep({required this.date, required this.bills, required this.balance});
+  final String date;
+  final List<Bill> bills;
+
+  /// Money left once these and all earlier bills are paid, before any more
+  /// everyday spending.
+  final double balance;
+
+  double get total => roundMoney(bills.fold(0.0, (n, b) => n + b.amount));
+}
+
+/// How [a]'s balance steps down as each unpaid bill is paid, one step per
+/// day. Overdue bills count as due [today]. When the cycle does not set
+/// bills aside its balance already leaves them out, so it stays level.
+List<BalanceStep> balanceSteps(Allowance a, String today, {required bool reserveBills}) {
+  final days = <String, List<Bill>>{};
+  for (final b in a.bills) {
+    (days[b.date.compareTo(today) < 0 ? today : b.date] ??= []).add(b);
+  }
+  var balance = a.balance;
+  return [
+    for (final date in days.keys.toList()..sort())
+      BalanceStep(
+        date: date,
+        bills: days[date]!,
+        balance: reserveBills
+            ? balance = roundMoney(balance - days[date]!.fold(0.0, (n, b) => n + b.amount))
+            : balance,
+      ),
+  ];
+}
+
 void _stableSortByDate(List<Bill> bills) {
   final indexed = [for (var i = 0; i < bills.length; i++) (i, bills[i])];
   indexed.sort((a, b) {

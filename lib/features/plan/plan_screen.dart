@@ -10,7 +10,8 @@ import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/icons.dart';
-import '../shell.dart';
+import '../tab_page.dart';
+import 'balance_panel.dart';
 import 'plan_item_sheet.dart';
 
 class PlanScreen extends StatefulWidget {
@@ -37,49 +38,30 @@ class _PlanScreenState extends State<PlanScreen> {
     final total = sumAmounts(items.map((x) => x.amount));
     final undated = items.where(_isUndated).length;
 
-    return SafeArea(
-      bottom: false,
-      child: Align(
-        alignment: context.isWide ? AlignmentDirectional.topStart : AlignmentDirectional.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Space.content + 80),
-          child: ListView(
-            padding: context.isWide
-                ? const EdgeInsets.fromLTRB(Space.xxl, Space.xl, Space.xxl, 40)
-                : const EdgeInsets.fromLTRB(Space.xl, Space.xl, Space.xl, dockClearance),
-            children: _rising([
-              const PageTitle(eyebrow: 'Plan', title: 'A plan for your pay'),
-              const SizedBox(height: Space.xl),
-              if (cycle != null)
-                ObolCard(
-                  soft: true,
-                  onTap: () => context.push('/settings/cycle'),
-                  child: Row(
-                    children: [
-                      const IconTile(Icons.payments_rounded),
-                      const SizedBox(width: Space.m),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pay: ${formatMoney(cycle.expectedIncome)} · ${cycle.frequency.label}',
-                              style: Styles.bodyStrong,
-                            ),
-                            Text(
-                              'Next payday ${formatShortDate(cycle.nextPayday)}',
-                              style: Styles.small.copyWith(color: c.muted),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right_rounded, color: c.muted),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: Space.xl),
-              // Desktop: a compact switch at its own width, like a Mac
-              // segmented control; phones keep it full width.
+    return TabPage(
+      maxWidth: Space.content + 80 - 2 * Space.xxl,
+      children: [
+        BalancePanel(state: state, today: store.today),
+        const SizedBox(height: Space.m),
+        if (cycle != null)
+          ListGroup(
+            flat: true,
+            children: [
+              RowTile(
+                icon: Icons.payments_rounded,
+                title: 'Pay: ${formatMoney(cycle.expectedIncome)} · ${cycle.frequency.label}',
+                detail: 'Next payday ${formatShortDate(cycle.nextPayday)}',
+                onTap: () => context.push('/settings/cycle'),
+              ),
+            ],
+          ),
+        const SizedBox(height: Space.m),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Desktop: a compact switch at its own width, like a Mac
+            // segmented control; phones keep it full width.
+            _Edge(
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: context.isWide ? null : 1,
@@ -103,60 +85,89 @@ class _PlanScreenState extends State<PlanScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: Space.l),
+            ),
+            const SizedBox(height: Space.l),
+            _Inset(
               Text(
                 items.isEmpty
                     ? _emptyHint(_kind)
                     : '${plural(items.length, 'item')} · ${formatMoney(total)}${_kind == DueKind.oneOff ? ' in total' : ' a month'}',
                 style: Styles.small.copyWith(color: c.muted),
               ),
-              if (undated > 0) ...[
-                const SizedBox(height: Space.xs),
+            ),
+            if (undated > 0) ...[
+              const SizedBox(height: Space.xs),
+              _Inset(
                 Text(
                   '${plural(undated, 'item')} without a due ${_kind == DueKind.oneOff ? 'date' : 'day'} '
                   '${undated == 1 ? 'isn’t' : 'aren’t'} set aside or shown on the calendar.',
                   style: Styles.small.copyWith(color: c.danger),
                 ),
-              ],
-              const SizedBox(height: Space.m),
-              if (_kind == DueKind.debt && items.isNotEmpty) ...[
-                _DebtFreeCard(state: state, today: store.today),
-                const SizedBox(height: Space.m),
-                for (final d in state.debts) ...[
-                  _DebtCard(debt: d, progress: debtProgress(state, d, store.today), today: store.today),
-                  const SizedBox(height: Space.s + 2),
-                ],
-              ] else if (items.isNotEmpty)
-                ListGroup(
-                  children: [
-                    for (final item in items)
-                      RowTile(
-                        icon: iconForName(item.name),
-                        title: item.name.isEmpty ? 'Unnamed' : item.name,
-                        detail: _detail(item),
-                        amount: item.amount,
-                        onTap: () => showPlanItemSheet(context, kind: _kind, item: item),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: Space.l),
-              OutlinedButton.icon(
-                onPressed: () => showPlanItemSheet(context, kind: _kind),
-                icon: const Icon(Icons.add_rounded),
-                label: Text('Add ${kindNoun(_kind)}'),
               ),
-            ]),
-          ),
+            ],
+            const SizedBox(height: Space.m),
+            if (_kind == DueKind.debt && items.isNotEmpty) ...[
+              _Edge(_DebtFreeCard(state: state, today: store.today)),
+              const SizedBox(height: Space.m),
+              for (final d in state.debts) ...[
+                _Edge(_DebtCard(debt: d, progress: debtProgress(state, d, store.today), today: store.today)),
+                const SizedBox(height: Space.s + 2),
+              ],
+            ] else if (items.isNotEmpty)
+              ListGroup(
+                flat: true,
+                children: [
+                  for (final item in items)
+                    RowTile(
+                      icon: iconForName(item.name),
+                      title: item.name.isEmpty ? 'Unnamed' : item.name,
+                      detail: _detail(item),
+                      amount: item.amount,
+                      onTap: () => showPlanItemSheet(context, kind: _kind, item: item),
+                    ),
+                ],
+              ),
+            const SizedBox(height: Space.l),
+            _Edge(
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  onPressed: () => showPlanItemSheet(context, kind: _kind),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text('Add ${kindNoun(_kind)}'),
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }
 
-/// Sections with the spacers between them, rising in pairs.
-List<Widget> _rising(List<Widget> children) => [
-  for (final (i, child) in children.indexed) Rise(i ~/ 2, child: child),
-];
+/// Holds cards and controls a little in from the panel's edges.
+class _Edge extends StatelessWidget {
+  const _Edge(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.s),
+    child: child,
+  );
+}
+
+/// Lines text up with the rows of a flat list.
+class _Inset extends StatelessWidget {
+  const _Inset(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Space.l),
+    child: child,
+  );
+}
 
 String _tabLabel(DueKind k) => switch (k) {
   DueKind.recurring => 'Recurring',
@@ -315,12 +326,10 @@ class _DebtCard extends StatelessWidget {
     };
     return TapSource(
       color: c.surface,
-      radius: context.isWide ? Radii.desktopCard : 18,
+      radius: context.cardRadius,
       child: Material(
         color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.cardRadius)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => showPlanItemSheet(context, kind: DueKind.debt, item: debt),
@@ -350,7 +359,7 @@ class _DebtCard extends StatelessWidget {
                   ProgressBar(
                     value: progress.fraction,
                     semanticLabel: '${debt.name.isEmpty ? 'Debt' : debt.name} paid off',
-                    color: c.pop,
+                    color: c.onTint,
                     track: c.surface2,
                     height: 8,
                   ),

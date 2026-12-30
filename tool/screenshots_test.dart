@@ -134,6 +134,76 @@ void main() {
     );
     await shot(tester, '19-entry-wide', demo(), size: const Size(1280, 800), location: '/entry');
     await shot(tester, '12-calendar-dark', demo(theme: ThemePreference.dark), location: '/calendar');
+    // A week with something in it, for the Activity chart.
+    AppStore week(ThemePreference theme) {
+      final s = demo(theme: theme);
+      for (final (day, amount, category, note) in [
+        ('04', 640.0, 'cat-other', 'Airtime'),
+        ('05', 380.0, 'cat-transport', 'Matatu'),
+        ('06', 1150.0, 'cat-food', 'Supper with friends'),
+        ('07', 900.0, 'cat-other', 'Movie night'),
+        ('08', 300.0, 'cat-food', 'Fruit and veg'),
+      ]) {
+        s.saveSpend(amount: amount, category: category, date: '2026-11-$day', note: note);
+      }
+      return s;
+    }
+
+    Future<void> tapLabel(String start) => tester.tap(find.bySemanticsLabel(RegExp('^$start')));
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      final n = theme.name;
+      await shot(tester, '20-activity-$n', week(theme), location: '/activity');
+      await shot(
+        tester,
+        '21-calendar-$n',
+        week(theme),
+        location: '/calendar',
+        act: () => tapLabel('Friday 20 November'),
+      );
+      await shot(
+        tester,
+        '22-plan-$n',
+        week(theme),
+        location: '/plan',
+        act: () => tapLabel('Friday 20 November'),
+      );
+      final debts = week(theme)
+        ..savePlanItem(
+          const Debt(
+            id: 'loan',
+            name: 'SACCO loan',
+            amount: 8000,
+            dayOfMonth: DayOfMonth.day(25),
+            endDate: '2027-07-25',
+            startingBalance: 96000,
+          ),
+        );
+      await shot(
+        tester,
+        '23-debts-$n',
+        debts,
+        location: '/plan',
+        act: () => tester.tap(find.textContaining('Debts')),
+      );
+    }
+    for (final tab in ['activity', 'calendar', 'plan']) {
+      await shot(
+        tester,
+        '24-$tab-wide',
+        week(ThemePreference.light),
+        size: const Size(1280, 800),
+        location: '/$tab',
+      );
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await shot(
+        tester,
+        '25-$tab-large',
+        week(ThemePreference.light),
+        size: const Size(360, 640),
+        location: '/$tab',
+      );
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    }
     debugDisableShadows = true;
   });
 }

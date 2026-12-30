@@ -7,6 +7,7 @@ import 'tokens.dart';
 /// wide screens: 36px buttons with small corners, tighter fields and lists.
 ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
   final c = brightness == Brightness.light ? ObolColors.light : ObolColors.dark;
+  final dark = brightness == Brightness.dark;
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
@@ -158,13 +159,15 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.surface : c.surface2,
+          (s) => s.contains(WidgetState.selected)
+              ? (dark ? c.active : c.surface)
+              : (dark ? c.surface : c.surface2),
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? c.text : c.muted,
         ),
         // A tinted track with the chosen segment lifted out in white.
-        side: WidgetStatePropertyAll(BorderSide(color: c.surface2, width: 3)),
+        side: WidgetStatePropertyAll(BorderSide(color: dark ? c.surface : c.surface2, width: 3)),
         minimumSize: WidgetStatePropertyAll(desktop ? const Size(48, 32) : const Size(48, 44)),
         textStyle: WidgetStatePropertyAll(Styles.label),
         visualDensity: desktop ? VisualDensity.compact : VisualDensity.standard,

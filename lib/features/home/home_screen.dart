@@ -251,6 +251,7 @@ class _Allowance extends StatelessWidget {
     final share = a.daily > 0 ? a.safe / a.daily : 0.0;
 
     final gauge = Semantics(
+      container: true,
       button: true,
       label:
           'Safe to spend today, ${formatMoney(a.safe)}, of ${formatMoney(a.daily)} for today. '
