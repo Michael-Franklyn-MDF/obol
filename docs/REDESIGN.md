@@ -1,6 +1,6 @@
 # Obol redesign: build plan
 
-Status: proposed, not started. Look: "Round 3: light and dark" in the
+Status: approved 2026-12-30; building on `claude/eloquent-gates-mmblq1`. Look: "Round 3: light and dark" in the
 [design canvas](https://claude.ai/artifact/HoN4QhWy7oippuEcShEQgJ#page-round3)
 (private to the owner).
 
@@ -51,15 +51,15 @@ as it is, and `lib/domain` only gains read-only helpers for the two charts.
 
 One focused commit or more per step, in this order.
 
-- [ ] **D1 Foundations.** Bundle Geist (169 KB, OFL, tabular figures) with
+- [x] **D1 Foundations.** Bundle Geist (169 KB, OFL, tabular figures) with
   its licence. New colour roles in `tokens.dart` for both themes, type
   styles, radii, contrast pairs. Existing screens still work.
-- [ ] **D2 Shared parts.** `HeroPanel`, `TickArc`, list rows, pill buttons,
-  segmented control, sheets and the new dock (all four labels, citron Add).
+- [x] **D2 Shared parts.** `HeroPanel`, `TickArc`, list rows, pill buttons,
+  sheets and the new dock (all four labels, citron Add).
   Tests for the arc: full, partly spent, zero, overspent, screen reader label.
-- [ ] **D3 Home.** Panel, arc, Income and Breakdown, tiles, Spent today,
+- [x] **D3 Home.** Panel, arc, Income and Breakdown, tiles, Spent today,
   Coming up, payday and overspent states, splash landing.
-- [ ] **D4 Add expense and income.** Arc preview, category chips, date, note,
+- [x] **D4 Add expense and income.** Arc preview, category chips, date, note,
   four-column keypad, drafts, edit and delete.
 - [ ] **Check-in: owner tries Home and Add expense on the phone.**
 - [ ] **D5 Activity.** Seven-day chart and grouped list. New helper: total
@@ -70,11 +70,11 @@ One focused commit or more per step, in this order.
   unpaid bill, tested for paid, carried-over and same-day bills, no bills,
   and money running out before payday.
 - [ ] **D8 Everything else.** Welcome, setup, payday, pay cycle, categories,
-  data, help, settings, recovery. These were not mocked up; they take the
+  data, help, settings, recovery, and the segmented control. These were not mocked up; they take the
   same parts.
 - [ ] **D9 Desktop.** Sidebar, toolbar and two columns at 840 px and wider.
 - [ ] **D10 Finish.** 200% text, reduced motion, screen reader labels, web
-  offline check, remove unused Lora, Inter and old styles, update
+  offline check, remove unused styles, update
   `ARCHITECTURE.md` and `PRD.md` §6.
 
 ## Release

@@ -85,8 +85,8 @@ tests).
 
 ## 6. Design
 
-Obol navy on cool grey, white surfaces; Lora for money, Inter for
-everything else. One accent; red only for overspending, overdue bills and
+A deep blue panel carries each headline, on cool grey (light) or near-black
+(dark); Geist throughout. Citron marks the Add button; red only for overspending, overdue bills and
 destructive actions. Every text colour meets WCAG AA in both themes. Phones
 get a floating dock with a separate Add button; tablets and desktops get a
 navigation rail and two-column layouts.

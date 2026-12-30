@@ -9,9 +9,9 @@ browser's `localStorage`).
 Dependencies are deliberately few: `go_router`, `shared_preferences`,
 `file_selector`, `share_plus`, and `material_ui` (Flutter's Material library,
 which moved out of `package:flutter` in 3.50). State is a single
-`ChangeNotifier`; there is no state-management library. Fonts (Inter for UI,
-Lora for money) are bundled in `assets/fonts/` with their OFL licences, so
-nothing is fetched at runtime.
+`ChangeNotifier`; there is no state-management library. The font (Geist) is
+bundled in `assets/fonts/` with its OFL licence, so nothing is fetched at
+runtime.
 
 ```
 lib/
@@ -106,7 +106,7 @@ overwritten. Users move it with a backup file.
 - Text size and reduced motion follow the system. Layouts are tested at 200%
   text on a 360×640 phone. A few dense controls (the dock, calendar cells,
   the keypad) cap their own scaling so they stay usable.
-- `features/shell.dart`: on phones, a floating dock (Home, Calendar, Plan)
+- `features/shell.dart`: on phones, a floating dock (Home, Activity, Calendar, Plan)
   with a separate Add button (long press: record income); at 840 px and
   wider, a navigation rail. The dock shrinks to the current tab's icon while
   scrolling down and returns on scrolling up, at the top, or when tapped. It
@@ -119,6 +119,10 @@ overwritten. Users move it with a backup file.
   card is wrapped in `SplashTarget` (`ui/splash_scope.dart`), or fades if
   there is none. Tapping skips it.
 - With reduced motion there is no splash, growing, rising or counting.
+- `HeroPanel` (in `ui/widgets/common.dart`) is the blue panel. Text is safe
+  between `heroTop` and `heroMid`; its bright lower edge (`heroGlow`) only
+  takes tiles. `ui/widgets/tick_arc.dart` draws the gauge on Home and Add
+  expense; text above 130% gets a plain number and bar instead.
 - `ui/widgets/obol_mark.dart` draws the logo, for the app and for the icons.
 - Confirmations are snackbars with Undo instead of separate pages.
 
