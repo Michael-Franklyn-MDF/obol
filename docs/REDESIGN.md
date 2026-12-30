@@ -62,11 +62,15 @@ One focused commit or more per step, in this order.
   Coming up, payday and overspent states, splash landing.
 - [x] **D4 Add expense and income.** Arc preview, category chips, date, note,
   four-column keypad, drafts, edit and delete.
-- [ ] **Check-in: owner tries Home and Add expense on the phone.**
+- [x] **Check-in: owner tries Home and Add expense on the phone.** What
+  changed after it: an expense opens a sheet to read (Delete, and Edit one
+  step further) instead of the keypad; pages close by shrinking whole into
+  what opened them; tiles and buttons in a panel open from themselves; saving
+  shows a tick in the button (`DoneButton`) instead of a snackbar.
 - [x] **D5 Activity.** Seven-day chart and grouped list. New helper: total
   spent per day, tested for month ends and days with nothing spent.
-- [x] **D6 Calendar.** Month in the panel, markers, day list, Mark paid with
-  Undo.
+- [x] **D6 Calendar.** Month in the panel, markers, day list, Mark paid and
+  back again.
 - [x] **D7 Plan.** Balance-to-payday chart. New helper: balance after each
   unpaid bill, tested for paid, carried-over and same-day bills, no bills,
   and money running out before payday.

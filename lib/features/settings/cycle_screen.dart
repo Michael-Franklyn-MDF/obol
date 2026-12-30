@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/fields.dart';
 
 /// Edit payday, frequency, usual pay, today's balance and bill reserving
@@ -37,12 +38,12 @@ class _CycleScreenState extends State<CycleScreen> {
     super.dispose();
   }
 
-  void _save() {
+  bool _save() {
     final expected = parseMoney(_expected.text);
     final balance = parseMoney(_balance.text);
     if (expected == null || balance == null) {
       setState(() => _error = 'Enter both amounts.');
-      return;
+      return false;
     }
     try {
       context.storeRead.saveCycle(
@@ -54,10 +55,10 @@ class _CycleScreenState extends State<CycleScreen> {
           reserveBills: _reserve,
         ),
       );
-      showMessage(context, 'Pay cycle updated');
-      context.pop();
+      return true;
     } on CycleException catch (e) {
       setState(() => _error = e.message);
+      return false;
     }
   }
 
@@ -70,7 +71,12 @@ class _CycleScreenState extends State<CycleScreen> {
       eyebrow: 'Settings',
       intro: 'This cycle started on ${formatLongDate(_cycle.start)}.',
       actions: [
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        DoneButton(
+          label: 'Save',
+          doneLabel: 'Pay cycle updated',
+          onSave: _save,
+          onDone: () => context.canPop() ? context.pop() : context.go('/home'),
+        ),
         TextButton(
           onPressed: () => context.push('/payday'),
           child: const Text('I’ve been paid: start next cycle'),

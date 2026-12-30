@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/cycle.dart';
 import '../../domain/format.dart';
+import '../../domain/models.dart';
 import '../../domain/money.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/fields.dart';
 
 /// Payday: confirm the income received and start the next cycle.
@@ -23,37 +25,57 @@ class _PaydayScreenState extends State<PaydayScreen> {
   );
   String? _error;
 
+  /// What to go back to, once the next cycle has started.
+  AppState? _before;
+
+  /// The page as it was then: the numbers now belong to the new cycle.
+  Widget? _page;
+
   @override
   void dispose() {
     _received.dispose();
     super.dispose();
   }
 
-  void _confirm() {
+  bool _confirm() {
     final amount = parseMoney(_received.text);
     if (amount == null || amount < 0) {
       setState(() => _error = 'Enter the income you actually received (0 is fine).');
-      return;
+      return false;
     }
-    final store = context.storeRead;
     try {
-      final before = store.startNextCycle(amount);
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/home');
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('New cycle started · ${formatMoney(store.allowanceToday.safe)} safe today'),
-          duration: const Duration(seconds: 6),
-          action: SnackBarAction(label: 'Undo', onPressed: () => store.restore(before)),
-        ),
-      );
+      final before = context.storeRead.startNextCycle(amount);
+      setState(() => _before = before);
+      return true;
     } on CycleException catch (e) {
       setState(() => _error = e.message);
+      return false;
     }
+  }
+
+  /// This is the one save that cannot be taken back anywhere else, so it
+  /// keeps its Undo.
+  void _leave() {
+    final store = context.storeRead;
+    final messenger = ScaffoldMessenger.of(context);
+    final before = _before!;
+    context.go('/home');
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('New cycle started · ${formatMoney(store.allowanceToday.safe)} safe today'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'Undo', onPressed: () => store.restore(before)),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_before != null && _page != null) return _page!;
+    return _page = _build(context);
+  }
+
+  Widget _build(BuildContext context) {
     final store = context.store;
     final cycle = store.state.cycle!;
     final a = store.allowanceToday;
@@ -116,7 +138,12 @@ class _PaydayScreenState extends State<PaydayScreen> {
         ],
       ),
       actions: [
-        FilledButton(onPressed: _confirm, child: const Text('Start next cycle')),
+        DoneButton(
+          label: 'Start next cycle',
+          doneLabel: 'New cycle started',
+          onSave: _confirm,
+          onDone: _leave,
+        ),
         TextButton(onPressed: () => context.pop(), child: const Text('Not yet')),
       ],
       children: [

@@ -9,6 +9,7 @@ import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/icons.dart';
 import '../../ui/widgets/tick_arc.dart';
 import 'keypad.dart';
@@ -34,6 +35,9 @@ class _EntryScreenState extends State<EntryScreen> {
   DailySpend? _editing;
   String? _error;
   bool _restoredDraft = false;
+
+  /// Saved and about to close: the numbers already include this entry.
+  bool _saved = false;
   String _initialSignature = '';
 
   bool get _isEdit => _editing != null;
@@ -76,7 +80,7 @@ class _EntryScreenState extends State<EntryScreen> {
   String get _signature => '$_expression|$_category|$_date|${_note.text}';
 
   void _persistDraft() {
-    if (_isEdit || widget.editId != null) return;
+    if (_saved || _isEdit || widget.editId != null) return;
     _store.setDraft(
       EntryDraft(
         expression: _expression,
@@ -89,6 +93,7 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   void _onKey(String key) {
+    if (_saved) return;
     setState(() {
       _expression = applyKey(_expression, key);
       _error = null;
@@ -107,39 +112,21 @@ class _EntryScreenState extends State<EntryScreen> {
   bool get _hasOperator =>
       RegExp('[$plus$minus$times$divide]').hasMatch(_expression.replaceFirst(RegExp('^-'), ''));
 
-  void _save() {
+  /// Saves at once; the button then shows it worked and closes the screen.
+  bool _save() {
     final amount = _value;
     if (amount == null || amount <= 0) {
       setState(() => _error = 'Enter an amount greater than zero.');
-      return;
+      return false;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    final AppState before;
-    final String message;
     if (widget.income) {
-      before = _store.recordIncome(amount: amount, date: _date, note: _note.text);
-      message = 'Income of ${formatMoney(amount)} recorded';
+      _store.recordIncome(amount: amount, date: _date, note: _note.text);
     } else {
-      before = _store.saveSpend(
-        id: _editing?.id,
-        amount: amount,
-        category: _category,
-        date: _date,
-        note: _note.text,
-      );
-      message = _isEdit ? 'Expense updated' : 'Expense of ${formatMoney(amount)} added';
+      _store.saveSpend(id: _editing?.id, amount: amount, category: _category, date: _date, note: _note.text);
     }
     if (!_isEdit) _store.setDraft(null);
-    final safe = _store.hasCycle ? ' · ${formatMoney(_store.allowanceToday.safe)} safe today' : '';
-    _close();
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('$message$safe'),
-        duration: const Duration(seconds: 6),
-        action: SnackBarAction(label: 'Undo', onPressed: () => _store.restore(before)),
-      ),
-    );
+    setState(() => _saved = true);
+    return true;
   }
 
   void _delete() {
@@ -191,6 +178,13 @@ class _EntryScreenState extends State<EntryScreen> {
     if (value == null || value <= 0 || !store.hasCycle) return none;
     final a = store.allowanceToday;
     if (a.expired) return none;
+    if (_saved) {
+      if (widget.income) return (text: '${formatMoney(a.free)} free until payday', over: false, after: null);
+      if (_date != store.today) return none;
+      return a.safe >= 0
+          ? (text: '${formatMoney(a.safe)} safe today', over: false, after: null)
+          : (text: '${formatMoney(-a.safe)} over today’s allowance', over: true, after: null);
+    }
     if (widget.income) {
       return (text: 'Free until payday becomes ${formatMoney(a.free + value)}', over: false, after: null);
     }
@@ -215,7 +209,7 @@ class _EntryScreenState extends State<EntryScreen> {
     final title = widget.income ? 'Record income' : (_isEdit ? 'Edit expense' : 'Add expense');
     final value = _value;
     final firstDate = widget.income && cycle != null ? cycle.start : '2000-01-01';
-    final dirtyEdit = _isEdit && _signature != _initialSignature;
+    final dirtyEdit = !_saved && _isEdit && _signature != _initialSignature;
     final wide = context.isWide;
 
     if (widget.editId != null && _editing == null) {
@@ -319,107 +313,110 @@ class _EntryScreenState extends State<EntryScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Focus(
-                focusNode: _keypadFocus,
-                autofocus: true,
-                onKeyEvent: (node, event) {
-                  final key = keyForEvent(event);
-                  if (key == null) return KeyEventResult.ignored;
-                  _onKey(key);
-                  return KeyEventResult.handled;
-                },
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      // Desktop: a form of comfortable height, centred in the
-                      // pane, rather than stretched down a tall window.
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: wide ? 680 : double.infinity),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, Space.m),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (wide)
-                                  Row(
-                                    children: [
-                                      BackLink(label: 'Cancel', onPressed: _onBack),
-                                      const Spacer(),
-                                      if (ToolbarTitle.of(context) != title) heading,
-                                    ],
-                                  ),
-                                Expanded(child: panel),
-                                const SizedBox(height: Space.s),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: Space.m),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (_restoredDraft)
-                                        Align(
-                                          alignment: AlignmentDirectional.centerStart,
-                                          child: ActionChip(
-                                            avatar: const Icon(Icons.close_rounded, size: 16),
-                                            label: const Text('Clear draft'),
-                                            onPressed: _clearDraft,
+      child: AbsorbPointer(
+        absorbing: _saved,
+        child: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Focus(
+                  focusNode: _keypadFocus,
+                  autofocus: true,
+                  onKeyEvent: (node, event) {
+                    final key = keyForEvent(event);
+                    if (key == null) return KeyEventResult.ignored;
+                    _onKey(key);
+                    return KeyEventResult.handled;
+                  },
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        // Desktop: a form of comfortable height, centred in the
+                        // pane, rather than stretched down a tall window.
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: wide ? 680 : double.infinity),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, Space.m),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (wide)
+                                    Row(
+                                      children: [
+                                        BackLink(label: 'Cancel', onPressed: _onBack),
+                                        const Spacer(),
+                                        if (ToolbarTitle.of(context) != title) heading,
+                                      ],
+                                    ),
+                                  Expanded(child: panel),
+                                  const SizedBox(height: Space.s),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: Space.m),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (_restoredDraft)
+                                          Align(
+                                            alignment: AlignmentDirectional.centerStart,
+                                            child: ActionChip(
+                                              avatar: const Icon(Icons.close_rounded, size: 16),
+                                              label: const Text('Clear draft'),
+                                              onPressed: _clearDraft,
+                                            ),
                                           ),
-                                        ),
-                                      TextField(
-                                        controller: _note,
-                                        maxLength: 120,
-                                        textCapitalization: TextCapitalization.sentences,
-                                        style: Styles.body,
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          counterText: '',
-                                          hintText: widget.income
-                                              ? 'Where it came from (optional)'
-                                              : 'Note (optional)',
-                                          contentPadding: const EdgeInsets.symmetric(
-                                            horizontal: Space.l,
-                                            vertical: 13,
+                                        TextField(
+                                          controller: _note,
+                                          maxLength: 120,
+                                          textCapitalization: TextCapitalization.sentences,
+                                          style: Styles.body,
+                                          decoration: InputDecoration(
+                                            isDense: true,
+                                            counterText: '',
+                                            hintText: widget.income
+                                                ? 'Where it came from (optional)'
+                                                : 'Note (optional)',
+                                            contentPadding: const EdgeInsets.symmetric(
+                                              horizontal: Space.l,
+                                              vertical: 13,
+                                            ),
                                           ),
+                                          onSubmitted: (_) => _keypadFocus.requestFocus(),
                                         ),
-                                        onSubmitted: (_) => _keypadFocus.requestFocus(),
-                                      ),
-                                      const SizedBox(height: Space.s),
-                                      SizedBox(
-                                        height: wide ? 260 : (height * 0.37).clamp(212.0, 330.0),
-                                        child: AmountKeypad(onKey: _onKey),
-                                      ),
-                                      const SizedBox(height: Space.s),
-                                      FilledButton(
-                                        style: FilledButton.styleFrom(minimumSize: const Size(48, 56)),
-                                        onPressed: _save,
-                                        child: Text(
-                                          widget.income
+                                        const SizedBox(height: Space.s),
+                                        SizedBox(
+                                          height: wide ? 260 : (height * 0.37).clamp(212.0, 330.0),
+                                          child: AmountKeypad(onKey: _onKey),
+                                        ),
+                                        const SizedBox(height: Space.s),
+                                        DoneButton(
+                                          style: FilledButton.styleFrom(minimumSize: const Size(48, 56)),
+                                          onSave: _save,
+                                          onDone: _close,
+                                          doneLabel: widget.income
+                                              ? 'Income recorded'
+                                              : (_isEdit ? 'Expense updated' : 'Expense added'),
+                                          label: widget.income
                                               ? 'Record income'
                                               : _isEdit
                                               ? 'Save changes'
                                               : (value != null && value > 0
                                                     ? 'Save ${formatMoney(value)}'
                                                     : 'Add expense'),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

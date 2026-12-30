@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/calc.dart';
@@ -10,6 +11,7 @@ import '../../ui/motion.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../bills/bill_sheet.dart';
 import '../home/home_screen.dart';
 import '../tab_page.dart';
@@ -454,6 +456,11 @@ class _DueBill extends StatelessWidget {
     final payable = paid
         ? store.state.cycle?.payments.any((p) => p.key == bill.key) ?? false
         : store.allowanceToday.bills.any((b) => b.key == bill.key);
+    void toggle() {
+      HapticFeedback.lightImpact();
+      paid ? store.unmarkPaid(bill) : store.markPaid(bill);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -466,13 +473,13 @@ class _DueBill extends StatelessWidget {
               button: true,
               label: paid ? '${bill.name} is paid. Mark as not paid' : 'Mark ${bill.name} as paid',
               excludeSemantics: true,
-              onTap: () => paid ? markBillUnpaid(context, bill) : markBillPaid(context, bill),
+              onTap: toggle,
               child: FilledButton.icon(
                 style: paid
                     ? FilledButton.styleFrom(backgroundColor: c.surface2, foregroundColor: c.text)
                     : null,
-                onPressed: () => paid ? markBillUnpaid(context, bill) : markBillPaid(context, bill),
-                icon: const Icon(Icons.check_rounded, size: 20),
+                onPressed: toggle,
+                icon: paid ? const DrawnTick() : const Icon(Icons.check_rounded, size: 20),
                 label: Text(paid ? 'Paid' : 'Mark paid'),
               ),
             ),

@@ -20,8 +20,8 @@ What the suite covers:
   is written once; corrupt or too-new data fails without writing; saves,
   failed saves and retry; Undo; categories; paying bills inside and outside
   the cycle; backup round trip and invalid files; theme stored apart.
-- `test/widgets/flows_test.dart`: welcome, onboarding, add expense with
-  Undo, keypad sums, drafts, marking a bill paid, calendar, plan add and
+- `test/widgets/flows_test.dart`: welcome, onboarding, add expense and
+  its tick, reading, deleting and editing one, drafts, paying a bill, calendar, plan add and
   validation, theme, payday rollover, the save-failure banner, the wide
   layout, the expense screen on a 360×640 phone, and no overflow at 200%
   text on every main screen.

@@ -12,6 +12,7 @@ import '../../ui/widgets/common.dart';
 import '../../ui/widgets/icons.dart';
 import '../../ui/widgets/obol_mark.dart';
 import '../../ui/widgets/tick_arc.dart';
+import '../activity/entry_sheets.dart';
 import '../bills/bill_sheet.dart';
 import '../shell.dart';
 
@@ -259,27 +260,31 @@ class _Allowance extends StatelessWidget {
           '${plural(a.days, 'day')} away. ${message ?? ''} Show how it works.',
       excludeSemantics: true,
       onTap: () => showBreakdownSheet(context),
-      child: InkWell(
-        key: const ValueKey('safe-to-spend'),
-        borderRadius: BorderRadius.circular(Radii.card),
-        onTap: () => showBreakdownSheet(context),
-        // The ring needs room that very large text does not leave.
-        child: large
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.l),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    number,
-                    const SizedBox(height: Space.m),
-                    ProgressBar(value: share, color: c.onHero, track: c.heroTrack),
-                  ],
+      child: TapSource(
+        color: c.hero,
+        radius: Radii.card,
+        child: InkWell(
+          key: const ValueKey('safe-to-spend'),
+          borderRadius: BorderRadius.circular(Radii.card),
+          onTap: () => showBreakdownSheet(context),
+          // The ring needs room that very large text does not leave.
+          child: large
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.l),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      number,
+                      const SizedBox(height: Space.m),
+                      ProgressBar(value: share, color: c.onHero, track: c.heroTrack),
+                    ],
+                  ),
+                )
+              : SizedBox(
+                  height: short ? 196 : 240,
+                  child: TickArc(value: share, child: number),
                 ),
-              )
-            : SizedBox(
-                height: short ? 196 : 240,
-                child: TickArc(value: share, child: number),
-              ),
+        ),
       ),
     );
 
@@ -448,7 +453,7 @@ class SpendRow extends StatelessWidget {
       title: entry.note.isNotEmpty ? entry.note : category.name,
       detail: [if (showDate) formatRelativeDate(entry.date, today), category.name].join(' · '),
       amount: entry.amount,
-      onTap: () => context.push('/entry?id=${Uri.encodeQueryComponent(entry.id)}'),
+      onTap: () => showSpendSheet(context, entry),
     );
   }
 }

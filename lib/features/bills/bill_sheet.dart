@@ -6,6 +6,7 @@ import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/icons.dart';
 import '../plan/plan_item_sheet.dart';
 
@@ -17,30 +18,23 @@ Future<void> showBillSheet(BuildContext context, Bill bill) => showObolSheet<voi
   builder: (sheetContext) => _BillDetails(bill: bill, hostContext: context),
 );
 
-/// Records [bill] as paid and says what is safe now, with Undo.
-void markBillPaid(BuildContext context, Bill bill) {
-  final store = context.storeRead;
-  final before = store.markPaid(bill);
-  showMessage(
-    context,
-    '${bill.name} paid · ${formatMoney(store.allowanceToday.safe)} safe today',
-    onUndo: () => store.restore(before),
-  );
-}
-
-/// Takes back [markBillPaid].
-void markBillUnpaid(BuildContext context, Bill bill) {
-  context.storeRead.unmarkPaid(bill);
-  showMessage(context, '${bill.name} marked as not paid');
-}
-
-class _BillDetails extends StatelessWidget {
+class _BillDetails extends StatefulWidget {
   const _BillDetails({required this.bill, required this.hostContext});
   final Bill bill;
   final BuildContext hostContext;
 
   @override
+  State<_BillDetails> createState() => _BillDetailsState();
+}
+
+class _BillDetailsState extends State<_BillDetails> {
+  /// Just marked as paid here: the button is showing its tick.
+  bool _marked = false;
+
+  @override
   Widget build(BuildContext context) {
+    final bill = widget.bill;
+    final hostContext = widget.hostContext;
     final store = context.store;
     final c = context.colors;
     final paid = store.isPaidBill(bill);
@@ -78,21 +72,24 @@ class _BillDetails extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.xl),
-        if (paid)
+        if (paid && !_marked)
           OutlinedButton(
             onPressed: () {
+              store.unmarkPaid(bill);
               Navigator.pop(context);
-              markBillUnpaid(hostContext, bill);
             },
             child: const Text('Mark as not paid'),
           )
         else
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              markBillPaid(hostContext, bill);
+          DoneButton(
+            label: 'Mark as paid',
+            doneLabel: '${bill.name} paid',
+            onSave: () {
+              store.markPaid(bill);
+              setState(() => _marked = true);
+              return true;
             },
-            child: const Text('Mark as paid'),
+            onDone: () => Navigator.pop(context),
           ),
         if (item != null) ...[
           const SizedBox(height: Space.s),

@@ -127,7 +127,9 @@ overwritten. Users move it with a backup file.
   scrolling column led by a `TabPanel`. Their charts read two helpers:
   `spentPerDay` (`domain/calc.dart`) and `balanceSteps` (`domain/cycle.dart`).
 - `ui/widgets/obol_mark.dart` draws the logo, for the app and for the icons.
-- Confirmations are snackbars with Undo instead of separate pages.
+- A save is confirmed by its own button (`DoneButton`: it closes into a
+  circle and draws a tick); deleting, restoring and starting a cycle use
+  snackbars with Undo.
 
 ## Navigation
 

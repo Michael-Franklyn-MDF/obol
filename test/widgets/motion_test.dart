@@ -6,6 +6,7 @@ import 'package:obol/data/app_store.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
+import 'package:obol/ui/motion.dart';
 import 'package:obol/ui/widgets/common.dart';
 import 'package:obol/ui/widgets/obol_mark.dart';
 
@@ -206,6 +207,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('How today’s amount is worked out'), findsOneWidget);
     });
+  });
+
+  testWidgets('a tile opens its sheet from itself, not from its panel', (tester) async {
+    await pumpApp(tester, newStore());
+    await tester.pumpAndSettle();
+    final label = find.textContaining('Free until');
+    final source = find.ancestor(of: label, matching: find.byType(TapSource)).first;
+    expect(
+      tester.getSize(source),
+      tester.getSize(find.ancestor(of: label, matching: find.byType(InkWell)).first),
+    );
+  });
+
+  for (final wait in [120, 1000]) {
+    testWidgets('a page can be closed $wait ms after opening', (tester) async {
+      await pumpApp(tester, newStore());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('dock-add')));
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: wait));
+      await tester.binding.handlePopRoute();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Safe to spend today'), findsOneWidget);
+    });
+  }
+
+  testWidgets('saving still shows a tick with reduced motion', (tester) async {
+    reduceMotion(tester);
+    final store = newStore();
+    await pumpApp(tester, store, location: '/entry');
+    await tester.tap(find.bySemanticsLabel('7'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('KSh 7'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Safe to spend today'), findsOneWidget);
   });
 
   testWidgets('taps count while a page is still growing', (tester) async {

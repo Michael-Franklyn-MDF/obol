@@ -202,6 +202,15 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
+/// A [TapSource] only for things that open something themselves, so that a
+/// button inside a panel is what the next page grows from, not the panel.
+Widget _maybeSource({
+  required bool tappable,
+  required Color color,
+  required double radius,
+  required Widget child,
+}) => tappable ? TapSource(color: color, radius: radius, child: child) : child;
+
 /// A surface card. [soft] uses the tinted surface without a border.
 class ObolCard extends StatelessWidget {
   const ObolCard({super.key, required this.child, this.soft = false, this.padding, this.onTap});
@@ -214,7 +223,8 @@ class ObolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(soft ? context.softRadius : context.cardRadius);
-    return TapSource(
+    return _maybeSource(
+      tappable: onTap != null,
       color: soft ? c.surface2 : c.surface,
       radius: soft ? context.softRadius : context.cardRadius,
       child: Material(
@@ -1074,7 +1084,8 @@ class HeroPanel extends StatelessWidget {
     final c = context.colors;
     final corner = context.isWide ? Radii.desktopHero : Radii.hero;
     final radius = BorderRadius.circular(corner);
-    return TapSource(
+    return _maybeSource(
+      tappable: onTap != null,
       color: c.hero,
       radius: corner,
       child: DecoratedBox(
@@ -1279,33 +1290,38 @@ class HeroTile extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
-        child: Material(
-          color: c.heroTile,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
-                  const SizedBox(height: Space.xs),
-                  if (value != null)
-                    Text(value!, style: Styles.bodyStrong.copyWith(color: color ?? c.onHero))
-                  else
-                    MoneyText(
-                      amount!,
-                      style: money(20, weight: FontWeight.w500),
-                      color: color ?? c.onHero,
-                      symbolColor: color ?? c.heroMuted,
-                    ),
-                  if (note != null) ...[
-                    const SizedBox(height: 2),
-                    Text(note!, style: Styles.small.copyWith(color: c.heroMuted)),
+        child: _maybeSource(
+          tappable: onTap != null,
+          color: Color.alphaBlend(c.heroTile, c.heroMid),
+          radius: context.isWide ? Radii.desktopSoft : 26,
+          child: Material(
+            color: c.heroTile,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
+                    const SizedBox(height: Space.xs),
+                    if (value != null)
+                      Text(value!, style: Styles.bodyStrong.copyWith(color: color ?? c.onHero))
+                    else
+                      MoneyText(
+                        amount!,
+                        style: money(20, weight: FontWeight.w500),
+                        color: color ?? c.onHero,
+                        symbolColor: color ?? c.heroMuted,
+                      ),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(note!, style: Styles.small.copyWith(color: c.heroMuted)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

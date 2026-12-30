@@ -6,6 +6,7 @@ import 'package:obol/data/prefs.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
+import 'package:obol/features/entry/keypad.dart';
 import 'package:obol/ui/theme/tokens.dart';
 import 'package:obol/ui/widgets/common.dart';
 import 'package:obol/ui/widgets/fields.dart';
@@ -101,7 +102,7 @@ void main() {
     expect(find.text('Safe to spend today'), findsOneWidget);
   });
 
-  testWidgets('home shows the allowance and adding an expense updates it, with undo', (tester) async {
+  testWidgets('home shows the allowance and adding an expense updates it', (tester) async {
     final store = newStore();
     await pumpApp(tester, store);
     expect(find.text('2,350'), findsWidgets);
@@ -115,11 +116,96 @@ void main() {
 
     expect(store.state.dailySpend.single.amount, 1200);
     expect(find.text('1,150'), findsWidgets);
-    expect(find.textContaining('Expense of KSh 1,200 added'), findsOneWidget);
+    // The button says so itself, so there is no message at the bottom.
+    expect(find.byType(SnackBar), findsNothing);
+  });
 
-    await tester.tap(find.text('Undo'));
+  testWidgets('saving shows a tick, saves once and then leaves', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final store = newStore();
+    await pumpApp(tester, store);
+    await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
-    expect(store.state.dailySpend, isEmpty);
+    await tapKeys(tester, '1200');
+    final button = find.widgetWithText(FilledButton, 'Save KSh 1,200');
+    final place = tester.getCenter(button);
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Saved at once; the preview does not count it twice.
+    expect(store.state.dailySpend.single.amount, 1200);
+    expect(find.text('KSh 1,150 safe today'), findsOneWidget);
+    expect(find.bySemanticsLabel('Expense added'), findsOneWidget);
+    await tester.tapAt(place);
+    await tester.tap(find.bySemanticsLabel('7'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(store.state.dailySpend.single.amount, 1200);
+    expect(store.draft, isNull);
+    expect(find.text('Safe to spend today'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('leaving while the tick shows does not leave twice', (tester) async {
+    final store = newStore();
+    await pumpApp(tester, store, location: '/settings');
+    await tester.tap(find.text('Pay cycle'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Pay cycle'), findsOneWidget);
+    expect(find.text('Next payday'), findsNothing);
+  });
+
+  testWidgets('saving the pay cycle shows a tick, not a message', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, newStore(), location: '/settings');
+    await tester.tap(find.text('Pay cycle'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Pay cycle updated'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Next payday'), findsNothing);
+    semantics.dispose();
+  });
+
+  for (final location in ['/activity', '/calendar', '/home']) {
+    testWidgets('$location: an expense opens to read, not on the keypad', (tester) async {
+      final store = newStore()..saveSpend(amount: 350, category: 'cat-food', date: today, note: 'Lunch');
+      await pumpApp(tester, store, location: location);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lunch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Category'), findsOneWidget);
+      expect(find.byType(AmountKeypad), findsNothing);
+      await tester.tap(find.text('Delete expense'));
+      await tester.pumpAndSettle();
+      expect(store.state.dailySpend, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(store.state.dailySpend.single.note, 'Lunch');
+    });
+  }
+
+  testWidgets('an expense can still be edited from its details', (tester) async {
+    final store = newStore()..saveSpend(amount: 350, category: 'cat-food', date: today, note: 'Lunch');
+    await pumpApp(tester, store, location: '/activity');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lunch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit expense'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AmountKeypad), findsOneWidget);
+    expect(find.text('Save changes'), findsOneWidget);
   });
 
   testWidgets('home says so in words when over today’s amount', (tester) async {
@@ -239,7 +325,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.allowanceToday.reserved, 0);
     expect(store.allowanceToday.balance, 42300);
-    expect(find.textContaining('Rent paid'), findsOneWidget);
+    expect(find.text('Mark as paid'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('calendar shows due bills on their day', (tester) async {
@@ -262,8 +349,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Mark Rent as paid'));
     await tester.pumpAndSettle();
     expect(store.allowanceToday.reserved, 0);
-    expect(find.textContaining('Rent paid'), findsOneWidget);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.bySemanticsLabel('Rent is paid. Mark as not paid'));
     await tester.pumpAndSettle();
     expect(store.allowanceToday.reserved, 45000);
   });

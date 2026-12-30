@@ -12,6 +12,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../home/home_screen.dart';
 import '../tab_page.dart';
+import 'entry_sheets.dart';
 
 /// Everything spent and received, newest first, grouped by day.
 class ActivityScreen extends StatelessWidget {
@@ -195,7 +196,7 @@ class _DayGroup extends StatelessWidget {
                 detail: 'Income',
                 amount: x.amount,
                 amountPrefix: '+ ',
-                onTap: () => _showIncome(context, x),
+                onTap: () => showIncomeSheet(context, x),
               ),
             for (final x in spends) SpendRow(entry: x, state: state, today: store.today),
           ],
@@ -203,27 +204,4 @@ class _DayGroup extends StatelessWidget {
       ],
     );
   }
-
-  void _showIncome(BuildContext context, ReceivedIncome x) => showObolSheet<void>(
-    context,
-    title: x.note.isNotEmpty ? x.note : 'Income received',
-    eyebrow: 'Income · ${formatLongDate(x.date)}',
-    builder: (sheet) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MoneyText(x.amount),
-        const SizedBox(height: Space.s),
-        Text('Added to your money until payday.', style: Styles.body.copyWith(color: sheet.colors.muted)),
-        const SizedBox(height: Space.xl),
-        DangerButton(
-          onPressed: () {
-            final before = sheet.storeRead.deleteIncome(x.id);
-            Navigator.pop(sheet);
-            showMessage(context, 'Income deleted', onUndo: () => context.storeRead.restore(before));
-          },
-          child: const Text('Delete income'),
-        ),
-      ],
-    ),
-  );
 }

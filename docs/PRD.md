@@ -78,7 +78,8 @@ tests).
 - **Settings**: your name, pay cycle, categories (deleting one moves its
   entries to Other), appearance (system, light, dark), your data (export,
   import, clear all), help, privacy, terms.
-- Saving, deleting and paying show a snackbar with **Undo**. Destructive
+- Saving turns the button into a tick, then closes the screen. Deleting and
+  starting a new cycle show a snackbar with **Undo**. Destructive
   actions that can't be undone ask first.
 - If stored data can't be read, a recovery screen offers to export it and
   never overwrites it.
