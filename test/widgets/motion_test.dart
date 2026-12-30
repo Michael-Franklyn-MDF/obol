@@ -134,7 +134,7 @@ void main() {
       expect(name.text.style?.decoration, isNot(TextDecoration.underline));
       await tester.pumpAndSettle();
       expect(splashMark, findsNothing);
-      expect(find.text('KSh 2,350'), findsWidgets);
+      expect(find.text('2,350'), findsWidgets);
     });
 
     testWidgets('a tap skips it', (tester) async {
@@ -162,7 +162,7 @@ void main() {
       await pumpApp(tester, newStore(), splash: true);
       await tester.pump();
       expect(splashMark, findsNothing);
-      expect(find.text('KSh 2,350'), findsWidgets);
+      expect(find.text('2,350'), findsWidgets);
     });
   });
 
@@ -189,6 +189,8 @@ void main() {
     testWidgets('close on a tap outside', (tester) async {
       await pumpApp(tester, newStore());
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rent'));
       await tester.pumpAndSettle();
       expect(find.text('Mark as paid'), findsOneWidget);
@@ -200,7 +202,7 @@ void main() {
     testWidgets('open without a tap, as a screen reader does', (tester) async {
       await pumpApp(tester, newStore());
       await tester.pumpAndSettle();
-      tester.widget<HeroCard>(find.byType(HeroCard).first).onTap!();
+      tester.widget<InkWell>(find.byKey(const ValueKey('safe-to-spend'))).onTap!();
       await tester.pumpAndSettle();
       expect(find.text('How today’s amount is worked out'), findsOneWidget);
     });
@@ -229,7 +231,7 @@ void main() {
     );
     expect(shown.amount, inExclusiveRange(1150, 2350));
     await tester.pumpAndSettle();
-    expect(find.text('KSh 1,150'), findsWidgets);
+    expect(find.text('1,150'), findsWidgets);
   });
 
   testWidgets('on iOS a swipe from the left edge goes back', (tester) async {

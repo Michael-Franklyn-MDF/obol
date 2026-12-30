@@ -23,9 +23,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Inter
+    - family: Geist
       fonts:
-        - asset: assets/fonts/Inter-Variable.ttf
-    - family: Lora
-      fonts:
-        - asset: assets/fonts/Lora-Variable.ttf
+        - asset: assets/fonts/Geist-Variable.ttf

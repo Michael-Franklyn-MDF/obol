@@ -25,8 +25,8 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
     surfaceContainerHighest: c.surface2,
     outline: c.separator,
     outlineVariant: c.separator,
-    inverseSurface: c.dock,
-    onInverseSurface: c.onDock,
+    inverseSurface: c.text,
+    onInverseSurface: c.bg,
   );
 
   final textTheme = TextTheme(
@@ -61,7 +61,7 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
     colorScheme: scheme,
     scaffoldBackgroundColor: c.bg,
     canvasColor: c.bg,
-    fontFamily: 'Inter',
+    fontFamily: 'Geist',
     textTheme: textTheme,
     extensions: [c],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
@@ -203,9 +203,9 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: c.dock,
-      contentTextStyle: Styles.body.copyWith(color: c.onDock),
-      actionTextColor: c.onDock,
+      backgroundColor: c.text,
+      contentTextStyle: Styles.body.copyWith(color: c.bg),
+      actionTextColor: c.bg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(desktop ? Radii.desktopSoft : Radii.soft),
       ),

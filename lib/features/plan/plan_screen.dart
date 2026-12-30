@@ -245,7 +245,7 @@ class _DebtFreeCard extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
-              child: Text(headline, style: lora(40, letterSpacing: -1).copyWith(color: c.onHero)),
+              child: Text(headline, style: money(40, letterSpacing: -1).copyWith(color: c.onHero)),
             ),
             const SizedBox(height: Space.xs),
             Text(
@@ -274,7 +274,7 @@ class _DebtFreeCard extends StatelessWidget {
                 value:
                     '${open.first.debt.name.isEmpty ? 'A debt' : open.first.debt.name} cleared in '
                     '${_shortMonth(open.first.last)}',
-                valueColor: c.pop,
+                color: c.pop,
               ),
             ],
           ],
@@ -338,7 +338,7 @@ class _DebtCard extends StatelessWidget {
                     ),
                     if (leftAmount != null) ...[
                       const SizedBox(width: Space.m),
-                      Text('${formatMoney(leftAmount)} left', style: lora(18).copyWith(color: c.text)),
+                      Text('${formatMoney(leftAmount)} left', style: money(18).copyWith(color: c.text)),
                     ],
                   ],
                 ),
@@ -351,7 +351,7 @@ class _DebtCard extends StatelessWidget {
                     value: progress.fraction,
                     semanticLabel: '${debt.name.isEmpty ? 'Debt' : debt.name} paid off',
                     color: c.pop,
-                    track: c.heroTrack,
+                    track: c.surface2,
                     height: 8,
                   ),
                   const SizedBox(height: Space.s),

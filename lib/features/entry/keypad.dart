@@ -56,30 +56,19 @@ String? keyForEvent(KeyEvent event) {
   };
 }
 
-/// Calculator keypad: an operator row and a 3×4 number grid. Rows share
-/// the height they are given, so keys grow on tall screens and shrink (to a
-/// usable minimum set by the parent) on small ones.
+/// Calculator keypad: numbers with the operators down the right side. Rows
+/// share the height they are given, so keys grow on tall screens and shrink
+/// (to a usable minimum set by the parent) on small ones.
 class AmountKeypad extends StatelessWidget {
-  const AmountKeypad({super.key, required this.onKey, this.showOperators = true});
+  const AmountKeypad({super.key, required this.onKey});
   final ValueChanged<String> onKey;
-  final bool showOperators;
 
   static const _rows = [
-    ['1', '2', '3'],
-    ['4', '5', '6'],
-    ['7', '8', '9'],
-    ['.', '0', '⌫'],
+    ['1', '2', '3', plus],
+    ['4', '5', '6', minus],
+    ['7', '8', '9', times],
+    ['.', '0', '⌫', divide],
   ];
-
-  Widget _row(List<Widget> keys) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (i, key) in keys.indexed) ...[
-        if (i > 0) const SizedBox(width: Space.s),
-        Expanded(child: key),
-      ],
-    ],
-  );
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
@@ -87,24 +76,25 @@ class AmountKeypad extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showOperators) ...[
-          Expanded(
-            flex: 4,
-            child: _row([
-              for (final op in [plus, minus, times, divide])
-                _Key(label: op, soft: true, onTap: () => onKey(op)),
-            ]),
-          ),
-          const SizedBox(height: Space.s),
-        ],
         for (final (r, row) in _rows.indexed) ...[
           if (r > 0) const SizedBox(height: Space.s),
           Expanded(
-            flex: 5,
-            child: _row([
-              for (final k in row)
-                _Key(label: k, onTap: () => onKey(k), onLongPress: k == '⌫' ? () => onKey('C') : null),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, k) in row.indexed) ...[
+                  if (i > 0) const SizedBox(width: Space.s),
+                  Expanded(
+                    child: _Key(
+                      label: k,
+                      operator: _operators.contains(k),
+                      onTap: () => onKey(k),
+                      onLongPress: k == '⌫' ? () => onKey('C') : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ],
@@ -112,14 +102,14 @@ class AmountKeypad extends StatelessWidget {
   );
 }
 
-double _radius(BuildContext context) => context.isWide ? context.softRadius : 18;
+double _radius(BuildContext context) => context.isWide ? context.softRadius : 32;
 
 class _Key extends StatelessWidget {
-  const _Key({required this.label, required this.onTap, this.onLongPress, this.soft = false});
+  const _Key({required this.label, required this.onTap, this.onLongPress, this.operator = false});
   final String label;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  final bool soft;
+  final bool operator;
 
   String get _semantic => switch (label) {
     '⌫' => 'Delete. Long press to clear',
@@ -139,8 +129,7 @@ class _Key extends StatelessWidget {
       label: _semantic,
       excludeSemantics: true,
       child: Material(
-        // Keys sit on the white entry sheet: porcelain numbers, tinted operators.
-        color: soft ? c.surface2 : c.bg,
+        color: operator ? c.tint : c.surface,
         borderRadius: BorderRadius.circular(_radius(context)),
         child: InkWell(
           borderRadius: BorderRadius.circular(_radius(context)),
@@ -152,10 +141,7 @@ class _Key extends StatelessWidget {
           child: Center(
             child: label == '⌫'
                 ? Icon(Icons.backspace_outlined, color: c.text)
-                : Text(
-                    label,
-                    style: Styles.key.copyWith(fontSize: soft ? 22 : 26, color: c.text),
-                  ),
+                : Text(label, style: Styles.key.copyWith(color: operator ? c.onTint : c.text)),
           ),
         ),
       ),

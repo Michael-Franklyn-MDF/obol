@@ -17,9 +17,9 @@ class _Tab {
 
 const _tabs = [
   _Tab('/home', 'Home', Icons.home_outlined, Icons.home_rounded),
+  _Tab('/activity', 'Activity', Icons.history_rounded, Icons.history_rounded),
   _Tab('/calendar', 'Calendar', Icons.calendar_month_outlined, Icons.calendar_month_rounded),
   _Tab('/plan', 'Plan', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-  _Tab('/activity', 'Activity', Icons.history_rounded, Icons.history_rounded),
 ];
 
 /// Height reserved under tab content for the floating dock on phones.
@@ -497,9 +497,9 @@ class _Dock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final duration = context.reduceMotion ? Duration.zero : motionBase;
-    final addSize = compact ? 52.0 : 64.0;
+    final addSize = compact ? 52.0 : 68.0;
     final shadow = [
-      BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 24, offset: const Offset(0, 8)),
+      BoxShadow(color: Colors.black.withValues(alpha: 0.16), blurRadius: 24, offset: const Offset(0, 8)),
     ];
     return Stack(
       children: [
@@ -531,49 +531,58 @@ class _Dock extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Space.content),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xl, Space.m, Space.xl, 0),
+                padding: const EdgeInsets.fromLTRB(Space.m, Space.m, Space.m, 0),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Flexible(
+                    Expanded(
                       child: Semantics(
                         container: true,
                         explicitChildNodes: true,
                         label: 'Main navigation',
-                        child: AnimatedContainer(
-                          key: const ValueKey('dock'),
-                          duration: duration,
-                          curve: Curves.easeOutCubic,
-                          padding: EdgeInsets.all(compact ? 2 : Space.s),
-                          decoration: BoxDecoration(
-                            color: c.dock,
-                            borderRadius: BorderRadius.circular(32),
-                            boxShadow: shadow,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                for (final (i, t) in _tabs.indexed)
-                                  _Shrinking(
-                                    hidden: compact && i != index,
-                                    duration: duration,
-                                    child: _DockButton(
-                                      tab: t,
-                                      selected: i == index,
-                                      compact: compact,
-                                      onExpand: onExpand,
-                                    ),
-                                  ),
-                              ],
+                        child: LayoutBuilder(
+                          builder: (context, box) => Align(
+                            alignment: AlignmentDirectional.bottomStart,
+                            heightFactor: 1,
+                            child: AnimatedContainer(
+                              key: const ValueKey('dock'),
+                              duration: duration,
+                              curve: Curves.easeOutCubic,
+                              padding: EdgeInsets.all(compact ? 2 : Space.xs),
+                              decoration: BoxDecoration(
+                                color: c.dock,
+                                borderRadius: BorderRadius.circular(34),
+                                boxShadow: shadow,
+                              ),
+                              // While it changes size the parts may briefly
+                              // add up to more than the bar.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final (i, t) in _tabs.indexed)
+                                      _Shrinking(
+                                        hidden: compact && i != index,
+                                        duration: duration,
+                                        child: _DockButton(
+                                          tab: t,
+                                          selected: i == index,
+                                          compact: compact,
+                                          width: (box.maxWidth - 2 * Space.xs) / _tabs.length,
+                                          onExpand: onExpand,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: Space.m),
+                    const SizedBox(width: Space.s),
                     Semantics(
                       key: const ValueKey('dock-add'),
                       button: true,
@@ -647,54 +656,55 @@ class _DockButton extends StatelessWidget {
     required this.tab,
     required this.selected,
     required this.compact,
+    required this.width,
     required this.onExpand,
   });
   final _Tab tab;
   final bool selected;
   final bool compact;
+
+  /// Its share of the whole bar.
+  final double width;
   final VoidCallback onExpand;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final labelled = selected && !compact;
-    final fg = labelled ? c.onActive : c.onDock;
+    final filled = selected && !compact;
+    final fg = filled ? c.onActive : c.onDock;
     return Semantics(
       selected: selected,
       button: true,
       label: compact ? '${tab.label}, show all tabs' : tab.label,
       excludeSemantics: true,
       child: Material(
-        color: labelled ? c.active : Colors.transparent,
+        color: filled ? c.active : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: compact ? onExpand : () => context.go(tab.path),
-          child: AnimatedSize(
+          child: AnimatedContainer(
             duration: context.reduceMotion ? Duration.zero : motionBase,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: labelled ? Space.l : Space.m),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(selected ? tab.selectedIcon : tab.icon, color: fg, size: 22),
-                    if (labelled) ...[
-                      const SizedBox(width: Space.s),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 92),
-                        child: Text(
-                          tab.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Styles.label.copyWith(color: fg),
-                        ),
-                      ),
-                    ],
+            curve: Curves.easeOutCubic,
+            width: compact ? 48 : width,
+            height: compact ? 48 : 60,
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(selected ? tab.selectedIcon : tab.icon, color: fg, size: 22),
+                  if (!compact) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      tab.label,
+                      maxLines: 1,
+                      style: geist(12, FontWeight.w500, height: 1.2).copyWith(color: fg),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),

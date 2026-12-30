@@ -83,14 +83,14 @@ Future<void> shot(
 
 void main() {
   setUpAll(() async {
-    await loadFont('Inter', 'assets/fonts/Inter-Variable.ttf');
-    await loadFont('Lora', 'assets/fonts/Lora-Variable.ttf');
+    await loadFont('Geist', 'assets/fonts/Geist-Variable.ttf');
     await loadFont(
       'MaterialIcons',
       '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     );
   });
   testWidgets('shots', (tester) async {
+    debugDisableShadows = false;
     await shot(tester, '01-welcome', AppStore(store: MemoryStore(), clock: () => '2026-11-10'));
     await shot(tester, '02-home', demo());
     await shot(tester, '03-home-dark', demo(theme: ThemePreference.dark));
@@ -106,6 +106,34 @@ void main() {
     await shot(tester, '09-home-wide', demo(), size: const Size(1280, 800));
     await shot(tester, '10-entry-small', demo(), size: const Size(360, 640), location: '/entry');
     await shot(tester, '11-setup', demo(cycle: false), location: '/setup');
+    Future<void> type(String keys) async {
+      for (final k in keys.split('')) {
+        await tester.tap(find.bySemanticsLabel(k));
+      }
+    }
+
+    await shot(tester, '13-entry-typed', demo(), location: '/entry', act: () => type('250'));
+    await shot(
+      tester,
+      '14-entry-dark-over',
+      demo(theme: ThemePreference.dark),
+      location: '/entry',
+      act: () => type('1200'),
+    );
+    final over = demo()..saveSpend(amount: 1200, category: 'cat-food', date: '2026-11-10');
+    await shot(tester, '15-home-over', over);
+    await shot(tester, '16-income', demo(), location: '/entry?kind=income', act: () => type('5000'));
+    await shot(tester, '17-home-small', demo(), size: const Size(360, 640));
+    await shot(
+      tester,
+      '18-home-dark-scrolled',
+      demo(theme: ThemePreference.dark),
+      act: () async {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -330));
+      },
+    );
+    await shot(tester, '19-entry-wide', demo(), size: const Size(1280, 800), location: '/entry');
     await shot(tester, '12-calendar-dark', demo(theme: ThemePreference.dark), location: '/calendar');
+    debugDisableShadows = true;
   });
 }

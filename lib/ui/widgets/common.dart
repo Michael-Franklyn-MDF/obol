@@ -6,35 +6,85 @@ import '../motion.dart';
 import '../splash_scope.dart';
 import '../theme/tokens.dart';
 
-/// Money in Lora with tabular figures. Shrinks to fit rather than wrapping.
+/// An amount as text, with a smaller, lighter `KSh` before the figures.
+TextSpan moneySpan(double amount, TextStyle style, {String prefix = '', Color? symbolColor}) {
+  final size = style.fontSize ?? 15;
+  return TextSpan(
+    style: style,
+    children: [
+      if (prefix.isNotEmpty) TextSpan(text: prefix),
+      TextSpan(
+        text: 'KSh ',
+        style: TextStyle(
+          color: symbolColor,
+          fontSize: size > 20 ? size * 0.55 : size * 0.87,
+          fontWeight: FontWeight.w400,
+          fontVariations: const [FontVariation.weight(400)],
+          letterSpacing: 0,
+        ),
+      ),
+      TextSpan(text: formatMoney(amount, symbol: false)),
+    ],
+  );
+}
+
+/// Money with tabular figures. Shrinks to fit rather than wrapping.
 class MoneyText extends StatelessWidget {
-  const MoneyText(this.amount, {super.key, this.style, this.color, this.suffix = '', this.fit = true});
+  const MoneyText(
+    this.amount, {
+    super.key,
+    this.style,
+    this.color,
+    this.symbolColor,
+    this.symbol = true,
+    this.alignment = AlignmentDirectional.centerStart,
+  });
 
   final double amount;
   final TextStyle? style;
   final Color? color;
-  final String suffix;
-  final bool fit;
+  final Color? symbolColor;
+
+  /// Whether to lead with `KSh`; leave it out only where a line beside the
+  /// amount says it.
+  final bool symbol;
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      '${formatMoney(amount)}$suffix',
-      maxLines: 1,
-      softWrap: false,
-      style: (style ?? Styles.display).copyWith(color: color ?? context.colors.text),
+    final s = (style ?? Styles.display).copyWith(color: color ?? context.colors.text);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text.rich(
+        symbol
+            ? moneySpan(amount, s, symbolColor: symbolColor)
+            : TextSpan(text: formatMoney(amount, symbol: false), style: s),
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
-    return fit
-        ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: text)
-        : text;
   }
 }
 
 /// A [MoneyText] that counts to its new amount when it changes. On the first
 /// page of a launch it counts up from zero as the splash lands on it.
 class CountingMoney extends StatefulWidget {
-  const CountingMoney(this.amount, {super.key, this.style, this.color});
+  const CountingMoney(
+    this.amount, {
+    super.key,
+    this.style,
+    this.color,
+    this.symbol = true,
+    this.absolute = false,
+    this.alignment = AlignmentDirectional.centerStart,
+  });
   final double amount;
+
+  /// Leaves out the minus sign, for a label that says it in words.
+  final bool absolute;
+  final bool symbol;
+  final AlignmentGeometry alignment;
   final TextStyle? style;
   final Color? color;
 
@@ -97,7 +147,13 @@ class _CountingMoneyState extends State<CountingMoney> with SingleTickerProvider
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => MoneyText(_shown, style: widget.style, color: widget.color),
+    builder: (context, _) => MoneyText(
+      widget.absolute ? _shown.abs() : _shown,
+      style: widget.style,
+      color: widget.color,
+      symbol: widget.symbol,
+      alignment: widget.alignment,
+    ),
   );
 }
 
@@ -112,13 +168,16 @@ class Eyebrow extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.trailing});
+  const SectionHeader(this.title, {super.key, this.trailing, this.inset = false});
+
+  /// Lines the text up with the rows of a flat [ListGroup] under it.
+  final bool inset;
   final String title;
   final String? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: Space.s),
+    padding: EdgeInsets.fromLTRB(inset ? Space.l : 0, 0, inset ? Space.l : 0, inset ? Space.xs : Space.s),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -174,15 +233,35 @@ class ObolCard extends StatelessWidget {
   }
 }
 
-/// Rows on one surface with hairlines between them.
+/// Rows on one surface with hairlines between them, or, when [flat],
+/// straight on the page.
 class ListGroup extends StatelessWidget {
-  const ListGroup({super.key, required this.children, this.empty});
+  const ListGroup({super.key, required this.children, this.empty, this.flat = false});
+  final bool flat;
   final List<Widget> children;
   final Widget? empty;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (flat) {
+      return _OnPage(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children.isEmpty && empty != null
+                ? [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+                      child: empty,
+                    ),
+                  ]
+                : children,
+          ),
+        ),
+      );
+    }
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.cardRadius - 2)),
@@ -204,6 +283,17 @@ class ListGroup extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marks content that sits straight on the page rather than on a card, so
+/// its tiles take the card colour and stand out.
+class _OnPage extends InheritedWidget {
+  const _OnPage({required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_OnPage>() != null;
+
+  @override
+  bool updateShouldNotify(_OnPage old) => false;
 }
 
 /// A tappable row: icon tile, title, detail, and an amount or chevron.
@@ -246,9 +336,10 @@ class RowTile extends StatelessWidget {
         button: onTap != null,
         label: semanticLabel,
         child: TapSource(
-          color: c.surface,
+          color: _OnPage.of(context) ? c.bg : c.surface,
           radius: 0,
           child: InkWell(
+            borderRadius: _OnPage.of(context) ? BorderRadius.circular(context.softRadius) : null,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: wide ? 48 : 60),
@@ -262,7 +353,7 @@ class RowTile extends StatelessWidget {
                       leading!,
                       const SizedBox(width: Space.m),
                     ] else if (icon != null) ...[
-                      IconTile(icon!, size: wide ? 30 : 36),
+                      IconTile(icon!, size: wide ? 32 : 40),
                       const SizedBox(width: Space.m),
                     ],
                     Expanded(
@@ -286,12 +377,16 @@ class RowTile extends StatelessWidget {
                     ),
                     if (amount != null) ...[
                       const SizedBox(width: Space.m),
-                      Text(
-                        '$amountPrefix${formatMoney(amount!)}',
-                        style: Styles.bodyStrong.copyWith(
-                          color: amountColor ?? (strike ? c.muted : c.text),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          decoration: strike ? TextDecoration.lineThrough : null,
+                      Text.rich(
+                        moneySpan(
+                          amount!,
+                          Styles.bodyStrong.copyWith(
+                            color: amountColor ?? (strike ? c.muted : c.text),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            decoration: strike ? TextDecoration.lineThrough : null,
+                          ),
+                          prefix: amountPrefix,
+                          symbolColor: amountColor ?? c.muted,
                         ),
                       ),
                     ],
@@ -320,10 +415,10 @@ class IconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: context.colors.surface2,
-        borderRadius: BorderRadius.circular(size * 0.25),
+        color: _OnPage.of(context) ? context.colors.surface : context.colors.tint,
+        shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: size * 0.55, color: context.colors.text),
+      child: Icon(icon, size: size * 0.55, color: context.colors.onTint),
     ),
   );
 }
@@ -852,26 +947,176 @@ class PopButton extends StatelessWidget {
   }
 }
 
-/// A navy card that carries the headline number on Home and Plan.
+/// The blue panel behind a screen's headline: deep at the top, lighter
+/// towards the bottom. With [glow] its lower edge is bright; only put tiles
+/// there, as plain text would not stand out enough.
+class HeroPanel extends StatelessWidget {
+  const HeroPanel({super.key, required this.child, this.glow = true, this.padding, this.onTap});
+  final Widget child;
+  final bool glow;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final corner = context.isWide ? Radii.desktopHero : Radii.hero;
+    final radius = BorderRadius.circular(corner);
+    return TapSource(
+      color: c.hero,
+      radius: corner,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: glow
+              ? [BoxShadow(color: c.heroShadow, blurRadius: 60, offset: const Offset(0, 20))]
+              : null,
+        ),
+        child: Material(
+          color: c.hero,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(gradient: _gradient(c)),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding ?? const EdgeInsets.all(22), child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Gradient _gradient(ObolColors c) => RadialGradient(
+    center: const Alignment(0, 1.16),
+    radius: 1,
+    colors: [glow ? c.heroGlow : c.heroMid, c.heroMid, c.hero, c.heroTop],
+    stops: const [0, 0.38, 0.72, 1],
+    transform: const _Oval(1.2, 0.66),
+  );
+}
+
+/// Stretches a radial gradient to fractions of the box it fills.
+class _Oval extends GradientTransform {
+  const _Oval(this.x, this.y);
+  final double x;
+  final double y;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final centre = Offset(bounds.center.dx, bounds.top + bounds.height * 1.08);
+    final sx = bounds.width * x / bounds.shortestSide;
+    final sy = bounds.height * y / bounds.shortestSide;
+    return Matrix4.identity()
+      ..translateByDouble(centre.dx, centre.dy, 0, 1)
+      ..scaleByDouble(sx, sy, 1, 1)
+      ..translateByDouble(-centre.dx, -centre.dy, 0, 1);
+  }
+}
+
+/// A smaller blue card for one headline, safe for text all over.
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.child, this.onTap});
   final Widget child;
   final VoidCallback? onTap;
 
   @override
+  Widget build(BuildContext context) => HeroPanel(glow: false, onTap: onTap, child: child);
+}
+
+/// A pill button on a blue panel. [selected] fills it white; [dark] suits
+/// the bright lower edge.
+class HeroPill extends StatelessWidget {
+  const HeroPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.selected,
+    this.dark = false,
+    this.semanticLabel,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Null for a plain button; otherwise one of a set of choices.
+  final bool? selected;
+  final bool dark;
+  final String? semanticLabel;
+
+  @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(context.isWide ? Radii.desktopHero : Radii.hero);
-    return TapSource(
-      color: context.colors.hero,
-      radius: context.isWide ? Radii.desktopHero : Radii.hero,
-      child: Material(
-        color: context.colors.hero,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: const EdgeInsets.all(22), child: child),
+    final c = context.colors;
+    final on = selected ?? false;
+    final fg = on ? c.heroTop : c.onHero;
+    final bg = on ? c.onHero : (dark ? c.heroTile : c.heroPill);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: semanticLabel ?? label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: TapSource(
+        color: on ? c.onHero : c.hero,
+        radius: 24,
+        child: Material(
+          color: bg,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[Icon(icon, size: 19, color: fg), const SizedBox(width: Space.s)],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Styles.label.copyWith(fontSize: 14, color: fg),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// A round icon button on a blue panel.
+class HeroIconButton extends StatelessWidget {
+  const HeroIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TapSource(
+      color: c.hero,
+      radius: 24,
+      child: IconButton(
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          backgroundColor: c.heroPill,
+          foregroundColor: c.onHero,
+          fixedSize: const Size(48, 48),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 21),
       ),
     );
   }
@@ -902,62 +1147,53 @@ class HeroLabel extends StatelessWidget {
   }
 }
 
-/// A tile inside a hero card: a muted label over a strong value.
+/// A dark tile on a blue panel: a label over an [amount] or a [value] in
+/// words, with an optional note.
 class HeroTile extends StatelessWidget {
-  const HeroTile({super.key, required this.label, required this.value, this.valueColor});
+  const HeroTile({super.key, required this.label, this.amount, this.value, this.note, this.color, this.onTap})
+    : assert((amount == null) != (value == null));
   final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: Space.m),
-      decoration: BoxDecoration(color: c.heroTile, borderRadius: BorderRadius.circular(14)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
-          const SizedBox(height: 2),
-          Text(value, style: Styles.bodyStrong.copyWith(color: valueColor ?? c.onHero)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A white tile with a small label and a Lora amount.
-class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.amount, this.color, this.onTap});
-  final String label;
-  final double amount;
+  final double? amount;
+  final String? value;
+  final String? note;
   final Color? color;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return TapSource(
-      color: c.surface,
-      radius: context.isWide ? Radii.desktopCard : 18,
-      child: Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.l),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Styles.small.copyWith(color: c.muted)),
-                const SizedBox(height: Space.xs),
-                MoneyText(amount, style: lora(22), color: color),
-              ],
+    final radius = BorderRadius.circular(context.isWide ? Radii.desktopSoft : 26);
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: Material(
+          color: c.heroTile,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
+                  const SizedBox(height: Space.xs),
+                  if (value != null)
+                    Text(value!, style: Styles.bodyStrong.copyWith(color: color ?? c.onHero))
+                  else
+                    MoneyText(
+                      amount!,
+                      style: money(20, weight: FontWeight.w500),
+                      color: color ?? c.onHero,
+                      symbolColor: color ?? c.heroMuted,
+                    ),
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(note!, style: Styles.small.copyWith(color: c.heroMuted)),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -982,7 +1218,10 @@ class DateBadge extends StatelessWidget {
         width: 42,
         constraints: const BoxConstraints(minHeight: 46),
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: _OnPage.of(context) ? c.surface : c.surface2,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

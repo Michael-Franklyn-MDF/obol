@@ -34,7 +34,7 @@ class WelcomeScreen extends StatelessWidget {
         children: [
           Text(
             'Your pay, turned into one calm number a day.',
-            style: lora(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
+            style: money(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
           ),
           const SizedBox(height: 40),
           const _Example(),

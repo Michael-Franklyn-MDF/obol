@@ -8,6 +8,7 @@ import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
 import 'package:obol/ui/theme/tokens.dart';
 import 'package:obol/ui/widgets/fields.dart';
+import 'package:obol/ui/widgets/tick_arc.dart';
 
 const today = '2026-11-10';
 final prompt = find.text('Add a starting balance to see your progress');
@@ -102,7 +103,7 @@ void main() {
   testWidgets('home shows the allowance and adding an expense updates it, with undo', (tester) async {
     final store = newStore();
     await pumpApp(tester, store);
-    expect(find.text('KSh 2,350'), findsWidgets);
+    expect(find.text('2,350'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
@@ -112,10 +113,82 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.state.dailySpend.single.amount, 1200);
-    expect(find.text('KSh 1,150'), findsWidgets);
+    expect(find.text('1,150'), findsWidgets);
     expect(find.textContaining('Expense of KSh 1,200 added'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.state.dailySpend, isEmpty);
+  });
+
+  testWidgets('home says so in words when over today’s amount', (tester) async {
+    final store = newStore()..saveSpend(amount: 3000, category: 'cat-food', date: today);
+    await pumpApp(tester, store);
+    expect(find.text('Over today’s amount'), findsOneWidget);
+    expect(find.text('650'), findsOneWidget);
+    expect(find.text('past KSh 2,350'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Safe to spend today, KSh -650')), findsOneWidget);
+  });
+
+  testWidgets('a very long amount does not shrink the words around it', (tester) async {
+    double height(String text) => tester.getRect(find.text(text)).height;
+    final store = newStore();
+    await pumpApp(tester, store);
+    final before = height('of KSh 2,350');
+    store.saveSpend(amount: 1234567.5, category: 'cat-food', date: today);
+    await tester.pumpAndSettle();
+    expect(height('past KSh 2,350'), closeTo(before, 2));
+  });
+
+  testWidgets('home records income and opens the breakdown', (tester) async {
+    final store = newStore();
+    await pumpApp(tester, store);
+    await tester.tap(find.text('Breakdown'));
+    await tester.pumpAndSettle();
+    expect(find.text('How today’s amount is worked out'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Record income'));
+    await tester.pumpAndSettle();
+    await tapKeys(tester, '5000');
+    await tester.tap(find.widgetWithText(FilledButton, 'Record income'));
+    await tester.pumpAndSettle();
+    expect(store.state.cycle!.received.single.amount, 5000);
+  });
+
+  testWidgets('the gauge previews what an expense leaves', (tester) async {
+    final store = newStore();
+    await pumpApp(tester, store, location: '/entry');
+    await tapKeys(tester, '1175');
+    await tester.pumpAndSettle();
+    final arc = tester.widget<TickArc>(find.byType(TickArc));
+    final a = store.allowanceToday;
+    expect(arc.value, closeTo(a.safe / a.daily, 0.001));
+    expect(arc.after, closeTo((a.safe - 1175) / a.daily, 0.001));
+  });
+
+  testWidgets('editing an expense from another day', (tester) async {
+    final store = newStore()..saveSpend(amount: 100, category: 'cat-food', date: '2026-11-08', note: 'Old');
+    final id = store.state.dailySpend.single.id;
+    await pumpApp(tester, store, location: '/entry?id=$id');
+    expect(find.text('Edit expense'), findsOneWidget);
+    // Another day: no gauge about today.
+    expect(find.byType(TickArc), findsNothing);
+    await tester.ensureVisible(find.text('Transport'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transport'));
+    await tester.pump();
+    await tapKeys(tester, '5');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(store.state.dailySpend.single.amount, 1005);
+    expect(store.state.dailySpend.single.category, 'cat-transport');
+  });
+
+  testWidgets('deleting an expense', (tester) async {
+    final store = newStore()..saveSpend(amount: 100, category: 'cat-food', date: today);
+    await pumpApp(tester, store, location: '/entry?id=${store.state.dailySpend.single.id}');
+    await tester.tap(find.byTooltip('Delete expense'));
     await tester.pumpAndSettle();
     expect(store.state.dailySpend, isEmpty);
   });
@@ -138,7 +211,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
     await tapKeys(tester, '75');
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byTooltip('Cancel'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dock-add')));
     await tester.pumpAndSettle();
@@ -157,6 +230,8 @@ void main() {
   testWidgets('marking a bill paid releases its reservation', (tester) async {
     final store = newStore();
     await pumpApp(tester, store);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Rent'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mark as paid'));

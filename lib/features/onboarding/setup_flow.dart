@@ -126,7 +126,7 @@ class _SetupFlowState extends State<SetupFlow> {
       children: [
         Text(
           'Set up in about a minute.',
-          style: lora(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
+          style: money(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
         ),
         const SizedBox(height: 40),
         StepList(
