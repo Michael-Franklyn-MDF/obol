@@ -573,6 +573,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.state.cycle!.nextPayday, '2026-12-28');
     expect(store.allowanceToday.balance, 147300);
+    expect(store.state.finishedCycles, hasLength(1));
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.state.cycle!.nextPayday, '2026-11-28');
+    expect(store.state.finishedCycles, isEmpty);
   });
 
   testWidgets('payday: the new total follows what is typed', (tester) async {

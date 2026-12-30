@@ -101,7 +101,7 @@ of it follows the system's reduced motion setting.
 ## 7. Data
 
 - Stored as one JSON document (schema v4) under `salary-planner-v1`; the
-  pay cycle is under `obol`. Backups use the same format and import into
+  pay cycle is under `obol`, and finished ones under `cycles`. Backups use the same format and import into
   either app.
 - Schemas v1–v4 are migrated on load or import; newer schemas are refused
   with a message rather than guessed at.

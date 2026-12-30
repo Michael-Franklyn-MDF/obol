@@ -50,7 +50,7 @@ Pure functions over immutable models. "Today" is always passed in as a
     figure.
   - `configureCycle`, `updateCycle` (edit without restarting), `payBill` /
     `unpayBill`, `rollover` (on payday: new opening balance, unpaid bills
-    carried).
+    carried, and the finished cycle's totals kept as a `FinishedCycle`).
 - `calendar.dart`: due dates. Recurring items and debts repeat monthly on a
   day (1–31 or "last"); a day past the end of a short month falls on its
   last day; debts stop after `endDate`; one-offs appear on their date.
@@ -88,7 +88,9 @@ the React app; to regenerate, check out that commit.
 - `backup.dart` / `backup_io.dart`: export as indented JSON
   (`obol-backup-YYYY-MM-DD.json`; download on the web, share sheet on
   mobile), import through the file picker. Backups are the same format as the
-  web app's, so they move both ways.
+  web app's, so they move both ways. Two optional fields are new: `cycles`
+  (finished pay cycles) and `exportedAt` (when the backup was made). Older
+  versions open such files but drop the fields.
 - `prefs.dart`: theme choice (system, light, dark) under
   `salary-planner-prefs`, separate from the data.
 

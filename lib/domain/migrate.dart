@@ -133,6 +133,31 @@ List<PaidOccurrence> _paid(Object? raw) {
   ];
 }
 
+/// Leaves out records that are damaged; they are history, so nothing else
+/// depends on them.
+List<FinishedCycle> _finishedCycles(Object? raw) {
+  if (raw is! List) return const [];
+  const amounts = ['moneyIn', 'billsPaid', 'billsCarried', 'spent', 'left'];
+  return [
+    for (final value in raw)
+      if (_object(value) case final item
+          when isValidDateString(item['start']) &&
+              isValidDateString(item['end']) &&
+              (item['start']! as String).compareTo(item['end']! as String) < 0 &&
+              amounts.every((key) => item[key] is num && (item[key]! as num).isFinite))
+        FinishedCycle(
+          start: item['start']! as String,
+          end: item['end']! as String,
+          moneyIn: (item['moneyIn']! as num).toDouble(),
+          billsPaid: (item['billsPaid']! as num).toDouble(),
+          billsCarried: (item['billsCarried']! as num).toDouble(),
+          spent: (item['spent']! as num).toDouble(),
+          left: (item['left']! as num).toDouble(),
+          reserveBills: item['reserveBills'] != false,
+        ),
+  ];
+}
+
 List<T> _list<T>(Object? primary, Object? legacy, T Function(Object?, int) normalize) {
   final source = primary is List ? primary : legacy;
   return source is List ? [for (final (i, x) in source.indexed) normalize(x, i)] : <T>[];
@@ -159,5 +184,6 @@ AppState migrateState(Object? raw) {
         : const [],
     categories: _categories(source['categories']),
     paidOccurrences: _paid(source['paidOccurrences']),
+    finishedCycles: _finishedCycles(source['cycles']),
   );
 }

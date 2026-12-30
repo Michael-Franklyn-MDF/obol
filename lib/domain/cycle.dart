@@ -303,8 +303,31 @@ AppState unpayBill(AppState state, Bill bill) {
   );
 }
 
+/// What the running cycle comes to if it ends on [date]. Null without a cycle,
+/// or on the day it started.
+FinishedCycle? finishCycle(AppState state, String date) {
+  final cycle = state.cycle;
+  if (cycle == null || date.compareTo(cycle.start) <= 0) return null;
+  final a = allowance(state, date);
+  final billsPaid = roundMoney(cycle.payments.fold(0.0, (n, p) => n + p.amount));
+  // Spending from before the cycle is already out of the opening balance.
+  final spent = roundMoney(
+    state.dailySpend.where((x) => !cycle.capturedSpend.containsKey(x.id)).fold(0.0, (n, x) => n + x.amount),
+  );
+  return FinishedCycle(
+    start: cycle.start,
+    end: date,
+    moneyIn: roundMoney(a.balance + spent + billsPaid),
+    billsPaid: billsPaid,
+    billsCarried: a.reserved,
+    spent: spent,
+    left: a.free,
+    reserveBills: cycle.reserveBills,
+  );
+}
+
 /// Starts the next cycle on payday: carries the balance plus [received]
-/// income and any unpaid bills.
+/// income and any unpaid bills, and keeps what the finished cycle came to.
 AppState rollover(AppState state, double received, String date) {
   final cycle = state.cycle;
   if (cycle == null || !received.isFinite || received < 0) {
@@ -326,7 +349,10 @@ AppState rollover(AppState state, double received, String date) {
     ),
     date,
   );
-  return configured.copyWith(cycle: () => configured.cycle!.copyWith(carried: previous.bills));
+  return configured.copyWith(
+    cycle: () => configured.cycle!.copyWith(carried: previous.bills),
+    finishedCycles: [...state.finishedCycles, ?finishCycle(state, date)],
+  );
 }
 
 /// Changes payday, frequency, income or reserving without restarting the

@@ -151,6 +151,39 @@ void main() {
       );
     });
 
+    test('says when it was made, in local time', () {
+      final json = jsonDecode(exportBackup(const AppState(), at: DateTime(2026, 11, 10, 8, 40))) as Map;
+      expect(json['exportedAt'], '2026-11-10T08:40:00.000');
+    });
+
+    test('keeps finished cycles, and leaves out damaged ones', () {
+      const done = FinishedCycle(
+        start: '2026-10-28',
+        end: '2026-11-28',
+        moneyIn: 97440,
+        billsPaid: 61500,
+        billsCarried: 0,
+        spent: 28820.5,
+        left: 7119.5,
+        reserveBills: true,
+      );
+      const state = AppState(finishedCycles: [done]);
+      expect(importBackup(exportBackup(state)).toJson(), state.toJson());
+
+      final good = done.toJson();
+      final damaged = {
+        'cycles': [
+          good,
+          'x',
+          {...good, 'spent': '12'},
+          {...good, 'end': good['start']},
+          {...good}..remove('left'),
+        ],
+      };
+      expect(importBackup(jsonEncode(damaged)).finishedCycles.single.toJson(), good);
+      expect(importBackup('{"cycles":{}}').finishedCycles, isEmpty);
+    });
+
     test('rejects invalid files with a readable message', () {
       expect(() => importBackup('nope'), throwsA(isA<InvalidBackupException>()));
       expect(() => importBackup('[]'), throwsA(isA<InvalidBackupException>()));

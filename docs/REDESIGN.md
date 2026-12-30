@@ -99,7 +99,7 @@ One focused commit or more per step, in this order.
 
 Look: "Desktop 2: K + L" in the
 [design canvas](https://claude.ai/artifact/HoN4QhWy7oippuEcShEQgJ), design M.
-Status: planned 2026-12-30, not started.
+Status: planned 2026-12-30, being built.
 
 ### What it is
 
@@ -132,13 +132,14 @@ still open these backups; they ignore the new fields.
 
 | Field | What it holds |
 |---|---|
-| `cycles` (app data) | One record per finished cycle: start, end, money in, bills paid, bills carried over, everyday spending, left over |
+| `cycles` (app data) | One `FinishedCycle` per finished cycle: start, end, money in, bills paid, bills carried over, everyday spending, left over, and whether bills were set aside |
 | `exportedAt` (backup file only) | When the backup was made. Without it: the date in the file name, then the newest entry |
 
 `rollover` writes the record, so Undo on payday takes it back too. The parts
 always add up: money in = bills paid + bills carried over + spending + left
 over. Money in is the opening balance (last cycle's leftover included) plus
-income received, less spending already counted when the cycle began.
+income received and any corrections to the balance. A cycle that did not set
+bills aside has no bill figures, because its balance never included them.
 
 Finished cycles are not saved today, so Pay cycles starts with the current
 cycle only and gains a row each payday. Everyday spending has always been
@@ -167,7 +168,7 @@ sentence compares with a cycle that has no data.
 
 ### Steps
 
-- [ ] **D9.1 Save finished pay cycles.** `cycles` and `exportedAt`, with tests
+- [x] **D9.1 Save finished pay cycles.** `cycles` and `exportedAt`, with tests
   for payday, Undo, late paydays, carried bills, cycles that do not set bills
   aside, old backups and round trips. Then a signed Android build, so history
   starts at the next payday.
