@@ -15,6 +15,8 @@ What the suite covers:
   `test/fixtures/parity/`.
 - `test/domain/cycle_test.dart`: pay-cycle rules (reserving, paying,
   undoing, rollover, editing without restarting).
+- `test/domain/insights_test.dart`: the desktop overview's sums and
+  sentences, against the mockup's sample money and awkward days.
 - `test/data/storage_test.dart`: empty storage; stored v1 data migrates
   (every schema is covered by the parity fixtures); the pre-migration backup
   is written once; corrupt or too-new data fails without writing; saves,

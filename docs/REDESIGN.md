@@ -151,10 +151,10 @@ last cycle has no record, its dates are worked back from the pay frequency.
 | Figure | Rule |
 |---|---|
 | Your pace | Everyday spending this cycle ÷ days so far, today included |
-| Left at payday | Balance − unpaid bills − pace × days left |
+| Left at payday | Balance − unpaid bills − pace × the days from tomorrow to the day before payday |
 | Running out | The first day that line falls below zero |
 | Compared with last time | Spending up to the same day number of the last cycle |
-| Expensive days | Average per weekday, days with nothing spent included |
+| Expensive days | Average per weekday, days with nothing spent included and today left out; named only if 15% above the average |
 
 Left at payday is a forecast and is worded as one ("about", "at this pace").
 Safe to spend, set aside and free come from `allowance` and match the phone.
@@ -172,7 +172,7 @@ sentence compares with a cycle that has no data.
   for payday, Undo, late paydays, carried bills, cycles that do not set bills
   aside, old backups and round trips. Then a signed Android build, so history
   starts at the next payday.
-- [ ] **D9.2 The sums.** `lib/domain/insights.dart`: pace, forecast and what-if
+- [x] **D9.2 The sums.** `lib/domain/insights.dart` and `headlines.dart`: pace, forecast and what-if
   line, categories, comparison, weekday averages, daily grid, cycles, and the
   sentences. Checked against the mockup's sample money.
 - [ ] **D9.3 Opening a backup.** Its own store, the first screen (how to export

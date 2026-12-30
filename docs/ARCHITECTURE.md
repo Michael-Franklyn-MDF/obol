@@ -54,6 +54,9 @@ Pure functions over immutable models. "Today" is always passed in as a
 - `calendar.dart`: due dates. Recurring items and debts repeat monthly on a
   day (1–31 or "last"); a day past the end of a short month falls on its
   last day; debts stop after `endDate`; one-offs appear on their date.
+- `insights.dart`: the sums for the desktop overview (pace, forecast and
+  what-ifs, last-cycle comparison, categories, habits, cycle rows), as of a
+  given date. `headlines.dart` picks each page's sentence from them by rule.
 - `calc.dart`: the older monthly summary, kept for parity.
 - `migrate.dart`: accepts schema v1–v4 and returns v4; rejects newer schemas.
 - `format.dart`, `money.dart`: `KSh` formatting and rounding that match

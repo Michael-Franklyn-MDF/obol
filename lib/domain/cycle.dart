@@ -308,6 +308,11 @@ AppState unpayBill(AppState state, Bill bill) {
 FinishedCycle? finishCycle(AppState state, String date) {
   final cycle = state.cycle;
   if (cycle == null || date.compareTo(cycle.start) <= 0) return null;
+  return cycleSoFar(state, cycle, date);
+}
+
+/// The running [cycle]'s totals up to [date], with unpaid bills counted.
+FinishedCycle cycleSoFar(AppState state, PayCycle cycle, String date) {
   final a = allowance(state, date);
   final billsPaid = roundMoney(cycle.payments.fold(0.0, (n, p) => n + p.amount));
   // Spending from before the cycle is already out of the opening balance.
