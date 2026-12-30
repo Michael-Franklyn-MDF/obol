@@ -41,7 +41,8 @@ as it is, and `lib/domain` only gains read-only helpers for the two charts.
    white reaches 3.7:1 on `#3F86DB` (dark) and less on `#4C93E6` (light),
    and AA needs 4.5:1. Text must sit where the panel is `#1E57A8` or darker,
    or on a dark tile. The over-budget colour also needs lightening there.
-   The contrast test gains these pairs.
+   The contrast test gains these pairs. Activity, Calendar and Plan carry
+   text down to the edge, so their panels leave the bright part out.
 2. **Panel height.** Home's panel covers over half the screen. It scrolls
    with the page, and the arc gets smaller on short phones.
 3. **Large text.** At 200% text the arc gives way to a plain number and bar,
@@ -62,15 +63,16 @@ One focused commit or more per step, in this order.
 - [x] **D4 Add expense and income.** Arc preview, category chips, date, note,
   four-column keypad, drafts, edit and delete.
 - [ ] **Check-in: owner tries Home and Add expense on the phone.**
-- [ ] **D5 Activity.** Seven-day chart and grouped list. New helper: total
+- [x] **D5 Activity.** Seven-day chart and grouped list. New helper: total
   spent per day, tested for month ends and days with nothing spent.
-- [ ] **D6 Calendar.** Month in the panel, markers, day list, Mark paid with
+- [x] **D6 Calendar.** Month in the panel, markers, day list, Mark paid with
   Undo.
-- [ ] **D7 Plan.** Balance-to-payday chart. New helper: balance after each
+- [x] **D7 Plan.** Balance-to-payday chart. New helper: balance after each
   unpaid bill, tested for paid, carried-over and same-day bills, no bills,
   and money running out before payday.
 - [ ] **D8 Everything else.** Welcome, setup, payday, pay cycle, categories,
-  data, help, settings, recovery, and the segmented control. These were not mocked up; they take the
+  data, help, settings, recovery, and the segmented control's
+  shape. These were not mocked up; they take the
   same parts.
 - [ ] **D9 Desktop.** Sidebar, toolbar and two columns at 840 px and wider.
 - [ ] **D10 Finish.** 200% text, reduced motion, screen reader labels, web

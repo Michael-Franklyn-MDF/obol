@@ -123,6 +123,9 @@ overwritten. Users move it with a backup file.
   between `heroTop` and `heroMid`; its bright lower edge (`heroGlow`) only
   takes tiles. `ui/widgets/tick_arc.dart` draws the gauge on Home and Add
   expense; text above 130% gets a plain number and bar instead.
+- `features/tab_page.dart` is the frame Activity, Calendar and Plan share: a
+  scrolling column led by a `TabPanel`. Their charts read two helpers:
+  `spentPerDay` (`domain/calc.dart`) and `balanceSteps` (`domain/cycle.dart`).
 - `ui/widgets/obol_mark.dart` draws the logo, for the app and for the icons.
 - Confirmations are snackbars with Undo instead of separate pages.
 
