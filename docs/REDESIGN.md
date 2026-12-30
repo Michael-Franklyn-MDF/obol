@@ -6,10 +6,9 @@ Status: approved 2026-12-30; building on `claude/eloquent-gates-mmblq1`. Look: "
 
 ## Goal
 
-Restyle the app to the round 3 design in light and dark. How money How money is worked
+Restyle the app to the round 3 design in light and dark. How money is worked
 out does not change. Through D8 neither did stored data or backups; the
-[desktop overview](#desktop-overview-d9) adds two optional fields. and how backups work do not change: `lib/data` stays
-as it is, and `lib/domain` only gains read-only helpers for the two charts.
+[desktop overview](#desktop-overview-d9) adds two optional fields.
 
 ## Rules
 
