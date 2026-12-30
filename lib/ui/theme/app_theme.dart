@@ -7,7 +7,6 @@ import 'tokens.dart';
 /// wide screens: 36px buttons with small corners, tighter fields and lists.
 ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
   final c = brightness == Brightness.light ? ObolColors.light : ObolColors.dark;
-  final dark = brightness == Brightness.dark;
   final scheme = ColorScheme(
     brightness: brightness,
     primary: c.accent,
@@ -155,30 +154,6 @@ ThemeData buildTheme(Brightness brightness, {bool desktop = false}) {
       secondaryLabelStyle: Styles.label.copyWith(color: c.onAccent),
       checkmarkColor: c.onAccent,
       padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected)
-              ? (dark ? c.active : c.surface)
-              : (dark ? c.surface : c.surface2),
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.text : c.muted,
-        ),
-        // A tinted track with the chosen segment lifted out in white.
-        side: WidgetStatePropertyAll(BorderSide(color: dark ? c.surface : c.surface2, width: 3)),
-        minimumSize: WidgetStatePropertyAll(desktop ? const Size(48, 32) : const Size(48, 44)),
-        textStyle: WidgetStatePropertyAll(Styles.label),
-        visualDensity: desktop ? VisualDensity.compact : VisualDensity.standard,
-        tapTargetSize: desktop ? MaterialTapTargetSize.shrinkWrap : null,
-        shape: desktop
-            ? WidgetStatePropertyAll(
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.desktopControl)),
-              )
-            : null,
-        padding: desktop ? const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Space.l)) : null,
-      ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(

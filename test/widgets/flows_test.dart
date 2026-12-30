@@ -7,6 +7,7 @@ import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
 import 'package:obol/ui/theme/tokens.dart';
+import 'package:obol/ui/widgets/common.dart';
 import 'package:obol/ui/widgets/fields.dart';
 import 'package:obol/ui/widgets/tick_arc.dart';
 
@@ -488,6 +489,52 @@ void main() {
     expect(store.allowanceToday.balance, 147300);
   });
 
+  testWidgets('payday: the new total follows what is typed', (tester) async {
+    final store = AppStore(store: MemoryStore(), clock: () => '2026-11-28', initial: newStore().state);
+    await pumpApp(tester, store, location: '/payday');
+    expect(find.text('KSh 147,300', findRichText: true), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '50000');
+    await tester.pumpAndSettle();
+    expect(find.text('KSh 137,300', findRichText: true), findsOneWidget);
+    expect(find.textContaining('1 unpaid bill (KSh 45,000)'), findsOneWidget);
+  });
+
+  testWidgets('setup: Back returns to the step before, with its answers', (tester) async {
+    await pumpApp(tester, newStore(withCycle: false), location: '/setup');
+    await tester.tap(find.bySemanticsLabel(RegExp('^Next payday')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('28'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '60000');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('When do you get paid next?'), findsOneWidget);
+    expect(find.textContaining('Saturday 28 November'), findsOneWidget);
+  });
+
+  testWidgets('settings pages go back with the round button', (tester) async {
+    await pumpApp(tester, newStore(), location: '/settings');
+    await tester.tap(find.text('Categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deleting a category moves its expenses to Other.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Appearance'), findsOneWidget);
+  });
+
+  testWidgets('the plan switch says which list is showing', (tester) async {
+    await pumpApp(tester, newStore(), location: '/plan');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Recurring 1')),
+      isSemantics(isButton: true, isSelected: true, isInMutuallyExclusiveGroup: true),
+    );
+    expect(tester.getSemantics(find.bySemanticsLabel('Debts 0')), isSemantics(isSelected: false));
+  });
+
   for (final (name, location) in [
     ('home', '/home'),
     ('entry', '/entry'),
@@ -495,6 +542,11 @@ void main() {
     ('plan', '/plan'),
     ('settings', '/settings'),
     ('cycle', '/settings/cycle'),
+    ('categories', '/settings/categories'),
+    ('data', '/settings/data'),
+    ('help', '/settings/help'),
+    ('privacy', '/settings/legal/privacy'),
+    ('payday', '/payday'),
     ('activity', '/activity'),
   ]) {
     testWidgets('$name has no overflow at 200% text on a small phone', (tester) async {
@@ -625,7 +677,7 @@ void main() {
 
   testWidgets('on wide screens the plan switch is compact', (tester) async {
     await pumpApp(tester, newStore(), size: const Size(1280, 800), location: '/plan');
-    final rect = tester.getRect(find.byType(SegmentedButton<DueKind>));
+    final rect = tester.getRect(find.byType(Segments<DueKind>));
     expect(rect.height, lessThanOrEqualTo(36));
     expect(rect.width, lessThan(Space.content));
   });

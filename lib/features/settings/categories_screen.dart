@@ -17,6 +17,7 @@ class CategoriesScreen extends StatelessWidget {
     return PageFrame(
       title: 'Categories',
       eyebrow: 'Settings',
+      intro: 'Deleting a category moves its expenses to Other.',
       actions: [
         OutlinedButton.icon(
           onPressed: () async {
@@ -28,11 +29,6 @@ class CategoriesScreen extends StatelessWidget {
         ),
       ],
       children: [
-        Text(
-          'Deleting a category moves its expenses to Other.',
-          style: Styles.body.copyWith(color: context.colors.muted),
-        ),
-        const SizedBox(height: Space.l),
         ListGroup(
           children: [
             for (final cat in state.categories)

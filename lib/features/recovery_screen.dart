@@ -45,6 +45,9 @@ class _RecoveryScreen extends StatelessWidget {
       showBack: false,
       eyebrow: 'Data recovery',
       title: 'Your saved data couldn’t be opened',
+      intro:
+          'Nothing has been changed or deleted. Export the raw data and keep it safe, then try again. '
+          'If it still fails, you can start fresh and restore a backup.',
       actions: [
         if (app.raw != null)
           Builder(
@@ -78,12 +81,6 @@ class _RecoveryScreen extends StatelessWidget {
         ),
       ],
       children: [
-        Text(
-          'Nothing has been changed or deleted. Export the raw data and keep it safe, then try again. '
-          'If it still fails, you can start fresh and restore a backup.',
-          style: Styles.body.copyWith(color: c.muted),
-        ),
-        const SizedBox(height: Space.l),
         ObolCard(
           soft: true,
           child: Text('Details: ${app.message}', style: Styles.small.copyWith(color: c.muted)),

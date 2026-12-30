@@ -772,11 +772,7 @@ class NotFoundScreen extends StatelessWidget {
     eyebrow: '404',
     showBack: false,
     actions: [FilledButton(onPressed: () => context.go('/'), child: const Text('Back to overview'))],
-    children: [
-      Text(
-        'This page may have moved. Your saved plan is still here.',
-        style: Styles.body.copyWith(color: context.colors.muted),
-      ),
-    ],
+    intro: 'This page may have moved. Your saved plan is still here.',
+    children: const [],
   );
 }

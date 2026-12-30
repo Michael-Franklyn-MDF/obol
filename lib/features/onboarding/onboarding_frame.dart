@@ -6,7 +6,8 @@ import '../../ui/widgets/obol_mark.dart';
 
 /// Layout shared by the welcome screen and setup.
 ///
-/// Phones: one column, with the main buttons held at the bottom.
+/// Phones: a blue panel, then one column, with the main buttons held at the
+/// bottom. Setup puts its progress and title on the panel.
 /// Wide screens: a navy panel on the left carries the brand and [panel];
 /// the content sits in a centred column on the right with its buttons
 /// directly under it, so nothing is stranded in a far corner.
@@ -20,7 +21,7 @@ class OnboardingFrame extends StatelessWidget {
     this.secondary,
     this.eyebrow,
     this.intro,
-    this.top,
+    this.hero,
     this.progress,
     this.onBack,
   });
@@ -28,8 +29,10 @@ class OnboardingFrame extends StatelessWidget {
   /// What the navy panel shows under the brand on wide screens.
   final Widget panel;
 
-  /// Shown above the title on phones only (wide screens have the panel).
-  final Widget? top;
+  /// The headline for the blue panel on phones. During setup, wide screens
+  /// show it on a card; before that their navy panel has it.
+
+  final Widget? hero;
 
   final String title;
   final String? eyebrow;
@@ -74,38 +77,90 @@ class OnboardingFrame extends StatelessWidget {
     ];
   }
 
-  Widget _phone(BuildContext context) => SafeArea(
-    child: Align(
-      alignment: AlignmentDirectional.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: Space.content),
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Space.xl, Space.m, Space.xl, Space.xl),
-                children: [
-                  if (top != null) ...[top!, const SizedBox(height: Space.xl)],
-                  ..._header(context),
-                  ...children,
-                ],
-              ),
+  Widget _phone(BuildContext context) {
+    final c = context.colors;
+    final progress = this.progress;
+    Widget inset(double by, List<Widget> children) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: by),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    final panel = HeroPanel(
+      glow: progress == null,
+      padding: const EdgeInsets.all(Space.l),
+      child: progress == null
+          ? hero!
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    PanelBack(onPressed: onBack),
+                    const SizedBox(width: Space.l),
+                    Expanded(
+                      child: StepBar(current: progress.$1, total: progress.$2, onHero: true),
+                    ),
+                    const SizedBox(width: Space.s),
+                  ],
+                ),
+                const SizedBox(height: Space.l),
+                inset(Space.s, [
+                  if (eyebrow != null)
+                    Text(eyebrow!, style: Styles.small.copyWith(fontSize: 14, color: c.heroMuted)),
+                  Semantics(
+                    header: true,
+                    child: Text(title, style: Styles.title.copyWith(color: c.onHero)),
+                  ),
+                  if (hero != null) ...[const SizedBox(height: Space.l), hero!],
+                  const SizedBox(height: Space.s),
+                ]),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Space.xl, Space.s, Space.xl, Space.l),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  primary,
-                  if (secondary != null) ...[const SizedBox(height: Space.s), secondary!],
-                ],
+    );
+    return SafeArea(
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Space.content),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  // Each step starts at its top.
+                  key: ValueKey(title),
+                  padding: const EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, Space.xl),
+                  children: [
+                    panel,
+                    const SizedBox(height: Space.xl),
+                    if (progress == null) ...[
+                      inset(Space.l, [
+                        Semantics(header: true, child: Text(title, style: Styles.title)),
+                        if (intro != null) ...[
+                          const SizedBox(height: Space.s),
+                          Text(intro!, style: Styles.body.copyWith(color: c.muted)),
+                        ],
+                      ]),
+                      const SizedBox(height: Space.l),
+                    ],
+                    inset(Space.s, children),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.l),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    primary,
+                    if (secondary != null) ...[const SizedBox(height: Space.s), secondary!],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _wide(BuildContext context) {
     final c = context.colors;
@@ -157,6 +212,10 @@ class OnboardingFrame extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           ..._header(context),
+                          if (hero != null && progress != null) ...[
+                            HeroCard(child: hero!),
+                            const SizedBox(height: Space.m),
+                          ],
                           ...children,
                           const SizedBox(height: Space.xxl),
                           Wrap(
@@ -210,18 +269,18 @@ class ObolBrand extends StatelessWidget {
   }
 }
 
-/// Setup progress as segments: done and current are filled.
+/// Setup progress as segments: done and current are filled. The step is also
+/// written beside it, so screen readers skip the bar.
 class StepBar extends StatelessWidget {
-  const StepBar({super.key, required this.current, required this.total});
+  const StepBar({super.key, required this.current, required this.total, this.onHero = false});
+  final bool onHero;
   final int current;
   final int total;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      label: 'Step $current of $total',
-      excludeSemantics: true,
+    return ExcludeSemantics(
       child: Row(
         children: [
           for (var i = 1; i <= total; i++) ...[
@@ -231,7 +290,7 @@ class StepBar extends StatelessWidget {
                 duration: context.reduceMotion ? Duration.zero : motionBase,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: i <= current ? c.hero : c.surface2,
+                  color: i <= current ? (onHero ? c.pop : c.accent) : (onHero ? c.heroTrack : c.surface2),
                   borderRadius: BorderRadius.circular(Radii.pill),
                 ),
               ),

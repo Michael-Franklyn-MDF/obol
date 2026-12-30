@@ -4,10 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/dates.dart';
 import '../../domain/format.dart';
 import '../theme/tokens.dart';
+import 'common.dart';
 
 /// Label above a control, as in the Obol forms.
 class FieldLabel extends StatelessWidget {
-  const FieldLabel(this.text, {super.key, required this.child, this.helper});
+  const FieldLabel(this.text, {super.key, required this.child, this.helper, this.repeated = false});
+
+  /// Whether the control already says [text] to screen readers.
+  final bool repeated;
   final String text;
   final String? helper;
   final Widget child;
@@ -16,13 +20,16 @@ class FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(text, style: Styles.label),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.isWide ? 0 : Space.l),
+        child: ExcludeSemantics(
+          excluding: repeated,
+          child: Text(text, style: Styles.label),
+        ),
+      ),
       const SizedBox(height: 7),
       child,
-      if (helper != null) ...[
-        const SizedBox(height: Space.xs + 2),
-        Text(helper!, style: Styles.small.copyWith(color: context.colors.muted)),
-      ],
+      if (helper != null) ...[const SizedBox(height: Space.xs + 2), Note(helper!)],
     ],
   );
 }
@@ -170,13 +177,19 @@ class DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // "Tomorrow" helps; the same date again does not.
+    final near = value == null ? '' : formatRelativeDate(value!, today);
     final text = value == null
         ? placeholder
-        : '${formatLongDate(value!)} · ${formatRelativeDate(value!, today)}';
+        : near == formatShortDate(value!)
+        ? formatLongDate(value!)
+        : '${formatLongDate(value!)} · $near';
     return FieldLabel(
       label,
       helper: helper,
+      repeated: true,
       child: Semantics(
+        container: true,
         button: true,
         label: '$label, ${value == null ? 'not set' : formatLongDate(value!)}',
         excludeSemantics: true,
@@ -203,7 +216,7 @@ class DateField extends StatelessWidget {
   }
 }
 
-/// A list of radio-like options in surface tiles.
+/// One choice from a list, on a single card.
 class ChoiceList<T> extends StatelessWidget {
   const ChoiceList({super.key, required this.options, required this.value, required this.onChanged});
   final List<(T, String, String?)> options;
@@ -213,63 +226,52 @@ class ChoiceList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    if (context.isWide) {
-      // Desktop: one grouped list with hairlines, like macOS settings.
-      return RadioGroup<T>(
-        groupValue: value,
-        onChanged: (v) {
-          if (v != null) onChanged(v);
-        },
-        child: Material(
-          color: c.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(context.cardRadius),
-            side: BorderSide(color: c.separator),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (final (i, (v, label, detail)) in options.indexed) ...[
-                if (i > 0) Divider(indent: 56, color: c.separator),
-                RadioListTile<T>(
-                  value: v,
-                  dense: true,
-                  title: Text(label, style: Styles.bodyStrong.copyWith(fontSize: 14)),
-                  subtitle: detail == null ? null : Text(detail),
-                  activeColor: c.accent,
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
+    final wide = context.isWide;
     return RadioGroup<T>(
       groupValue: value,
       onChanged: (v) {
         if (v != null) onChanged(v);
       },
-      child: Column(
+      child: ListGroup(
+        indent: 56,
         children: [
-          for (final (v, label, detail) in options) ...[
-            Material(
-              color: c.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: v == value ? c.accent : c.separator, width: v == value ? 2 : 1),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: RadioListTile<T>(
-                value: v,
-                title: Text(label, style: Styles.bodyStrong),
-                subtitle: detail == null ? null : Text(detail),
-                activeColor: c.accent,
-              ),
+          for (final (v, label, detail) in options)
+            RadioListTile<T>(
+              value: v,
+              dense: wide,
+              title: Text(label, style: wide ? Styles.bodyStrong.copyWith(fontSize: 14) : Styles.bodyStrong),
+              subtitle: detail == null ? null : Text(detail, style: Styles.small.copyWith(color: c.muted)),
+              activeColor: c.accent,
             ),
-            const SizedBox(height: Space.s),
-          ],
         ],
       ),
     );
   }
+}
+
+/// An on/off setting on its own card.
+class SwitchCard extends StatelessWidget {
+  const SwitchCard({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.value,
+    required this.onChanged,
+  });
+  final String title;
+  final String detail;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListGroup(
+    children: [
+      SwitchListTile(
+        value: value,
+        onChanged: onChanged,
+        title: Text(title, style: Styles.bodyStrong),
+        subtitle: Text(detail, style: Styles.small.copyWith(color: context.colors.muted)),
+      ),
+    ],
+  );
 }

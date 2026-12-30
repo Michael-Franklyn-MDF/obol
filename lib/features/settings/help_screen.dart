@@ -43,23 +43,23 @@ class HelpScreen extends StatelessWidget {
       title: 'Help',
       eyebrow: 'A little guidance',
       children: [
-        for (final (q, a) in _faq) ...[
-          ObolCard(
-            padding: EdgeInsets.zero,
-            child: Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                title: Text(q, style: Styles.bodyStrong),
-                childrenPadding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.l),
-                expandedAlignment: Alignment.centerLeft,
-                iconColor: c.text,
-                collapsedIconColor: c.muted,
-                children: [Text(a, style: Styles.body.copyWith(color: c.muted))],
-              ),
-            ),
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ListGroup(
+            indent: Space.l,
+            children: [
+              for (final (q, a) in _faq)
+                ExpansionTile(
+                  title: Text(q, style: Styles.bodyStrong),
+                  childrenPadding: const EdgeInsets.fromLTRB(Space.l, 0, Space.l, Space.l),
+                  expandedAlignment: Alignment.centerLeft,
+                  iconColor: c.text,
+                  collapsedIconColor: c.muted,
+                  children: [Text(a, style: Styles.body.copyWith(color: c.muted))],
+                ),
+            ],
           ),
-          const SizedBox(height: Space.s),
-        ],
+        ),
       ],
     );
   }
@@ -104,16 +104,8 @@ class LegalScreen extends StatelessWidget {
     return PageFrame(
       title: privacy ? 'Privacy' : 'Terms of use',
       eyebrow: 'Legal',
+      intro: 'This is a draft and not yet final.',
       children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
-            decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(10)),
-            child: Text('DRAFT · NOT YET FINAL', style: Styles.eyebrow),
-          ),
-        ),
-        const SizedBox(height: Space.l),
         for (final (title, text) in privacy ? _privacy : _terms) ...[
           ObolCard(
             child: Column(

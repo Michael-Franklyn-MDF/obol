@@ -236,7 +236,10 @@ class ObolCard extends StatelessWidget {
 /// Rows on one surface with hairlines between them, or, when [flat],
 /// straight on the page.
 class ListGroup extends StatelessWidget {
-  const ListGroup({super.key, required this.children, this.empty, this.flat = false});
+  const ListGroup({super.key, required this.children, this.empty, this.flat = false, this.indent});
+
+  /// Where the hairlines start; by default, level with the rows' text.
+  final double? indent;
   final bool flat;
   final List<Widget> children;
   final Widget? empty;
@@ -273,7 +276,7 @@ class ListGroup extends StatelessWidget {
                 for (var i = 0; i < children.length; i++) ...[
                   if (i > 0)
                     Divider(
-                      indent: context.isWide ? Space.m + 2 + 42 : Space.l + 40,
+                      indent: indent ?? (context.isWide ? Space.m + 2 + 42 : Space.l + 40),
                       endIndent: 0,
                       color: c.separator,
                     ),
@@ -507,73 +510,82 @@ class PageFrame extends StatelessWidget {
     super.key,
     required this.title,
     this.eyebrow,
+    this.intro,
+    this.panel,
     required this.children,
     this.actions = const [],
     this.showBack = true,
     this.onBack,
-    this.trailing,
     this.bottomPadding = Space.xl,
   });
 
   final String title;
+
+  /// A word above the title, where nothing else says where you are.
   final String? eyebrow;
+
+  /// A sentence or two under the title.
+  final String? intro;
+
+  /// The page's main figure, shown on the blue panel.
+  final Widget? panel;
   final List<Widget> children;
   final List<Widget> actions;
   final bool showBack;
   final VoidCallback? onBack;
-  final Widget? trailing;
 
   /// Space under the last item, such as room for the phone dock.
   final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    final wide = context.isWide;
-    final hPad = wide ? Space.xxl : Space.xl;
+    if (!context.isWide) return _phone(context);
+    const hPad = Space.xxl;
     // Keep the readable column at Space.content once padding is taken off.
-    final maxWidth = Space.content + 2 * (hPad - Space.xl);
+    const maxWidth = Space.content + 2 * (hPad - Space.xl);
     return Scaffold(
       body: SafeArea(
         child: Align(
-          alignment: wide ? AlignmentDirectional.topStart : AlignmentDirectional.topCenter,
+          alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
+            constraints: const BoxConstraints(maxWidth: maxWidth),
             child: Column(
               children: [
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(hPad, wide ? Space.l : Space.s, hPad, bottomPadding),
+                    padding: EdgeInsets.fromLTRB(hPad, Space.l, hPad, bottomPadding),
                     children: [
-                      // On desktop a page reached from the sidebar has nothing
-                      // to go back to, so it shows no Back link.
-                      if (showBack && (!wide || onBack != null || context.canPop()))
+                      // A page reached from the sidebar has nothing to go
+                      // back to, so it shows no Back link.
+                      if (showBack && (onBack != null || context.canPop()))
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: BackLink(onPressed: onBack),
                         )
                       else
-                        SizedBox(height: wide ? Space.s : Space.xl),
-                      // On desktop the toolbar may already name this page.
-                      if (wide && ToolbarTitle.of(context) == title) ...[
-                        if (trailing != null)
-                          Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
                         const SizedBox(height: Space.s),
-                      ] else ...[
-                        const SizedBox(height: Space.s),
+                      const SizedBox(height: Space.s),
+                      // The toolbar may already name this page.
+                      if (ToolbarTitle.of(context) != title) ...[
                         Rise(
                           0,
-                          child: PageTitle(title: title, eyebrow: eyebrow, trailing: trailing),
+                          child: PageTitle(title: title, eyebrow: eyebrow),
                         ),
                         const SizedBox(height: Space.xl - 4),
                       ],
+                      if (intro != null) ...[
+                        Text(intro!, style: Styles.body.copyWith(color: context.colors.muted)),
+                        const SizedBox(height: Space.l),
+                      ],
+                      if (panel != null) ...[HeroCard(child: panel!), const SizedBox(height: Space.xl)],
                       for (final (i, child) in children.indexed) Rise(i + 1, child: child),
                     ],
                   ),
                 ),
-                if (actions.isNotEmpty && wide)
-                  // Desktop: a compact footer, primary action on the right.
+                if (actions.isNotEmpty)
+                  // A compact footer, primary action on the right.
                   Padding(
-                    padding: EdgeInsets.fromLTRB(hPad, Space.m, hPad, Space.l),
+                    padding: const EdgeInsets.fromLTRB(hPad, Space.m, hPad, Space.l),
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: Wrap(
@@ -584,19 +596,6 @@ class PageFrame extends StatelessWidget {
                         children: actions.reversed.toList(),
                       ),
                     ),
-                  )
-                else if (actions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.xl, Space.s, Space.xl, Space.l),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < actions.length; i++) ...[
-                          if (i > 0) const SizedBox(height: Space.s),
-                          actions[i],
-                        ],
-                      ],
-                    ),
                   ),
               ],
             ),
@@ -605,29 +604,132 @@ class PageFrame extends StatelessWidget {
       ),
     );
   }
+
+  Widget _phone(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Space.content),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, bottomPadding),
+                  children: [
+                    Rise(0, child: _phonePanel(context)),
+                    const SizedBox(height: Space.xl),
+                    for (final (i, child) in children.indexed)
+                      Rise(
+                        i + 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: Space.s),
+                          child: child,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.l),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: Space.s),
+                        actions[i],
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Back, the title, and what the page has to say first.
+  Widget _phonePanel(BuildContext context) {
+    final c = context.colors;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!showBack && eyebrow != null)
+          Text(eyebrow!.toUpperCase(), style: Styles.eyebrow.copyWith(color: c.heroMuted)),
+        Semantics(
+          header: true,
+          child: Text(title, style: Styles.title.copyWith(color: c.onHero)),
+        ),
+      ],
+    );
+    final back = showBack ? PanelBack(onPressed: onBack) : null;
+    const inset = EdgeInsets.symmetric(horizontal: Space.s);
+    return HeroPanel(
+      glow: false,
+      padding: const EdgeInsets.all(Space.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Very large titles need the full width.
+          if (back != null && context.isLargeText) ...[
+            Align(alignment: AlignmentDirectional.centerStart, child: back),
+            const SizedBox(height: Space.s),
+            heading,
+          ] else if (back != null)
+            Row(
+              children: [
+                back,
+                const SizedBox(width: Space.m),
+                Expanded(child: heading),
+              ],
+            )
+          else
+            Padding(
+              padding: inset + const EdgeInsets.only(top: Space.s),
+              child: heading,
+            ),
+          if (intro != null)
+            Padding(
+              padding: inset + const EdgeInsets.only(top: Space.m, bottom: Space.s),
+              child: Text(intro!, style: Styles.body.copyWith(color: c.heroMuted)),
+            ),
+          if (panel != null) ...[const SizedBox(height: Space.l), panel!],
+        ],
+      ),
+    );
+  }
 }
 
 class PageTitle extends StatelessWidget {
-  const PageTitle({super.key, required this.title, this.eyebrow, this.trailing});
+  const PageTitle({super.key, required this.title, this.eyebrow});
   final String title;
   final String? eyebrow;
-  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: Space.xs)],
-            Semantics(header: true, child: Text(title, style: Styles.title)),
-          ],
-        ),
-      ),
-      ?trailing,
+      if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: Space.xs)],
+      Semantics(header: true, child: Text(title, style: Styles.title)),
     ],
+  );
+}
+
+/// Back to the page before, or Home when there is none.
+void _goBack(BuildContext context) => context.canPop() ? context.pop() : context.go('/home');
+
+/// Back, as a round button on a blue panel.
+class PanelBack extends StatelessWidget {
+  const PanelBack({super.key, this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => HeroIconButton(
+    icon: Icons.arrow_back_rounded,
+    tooltip: 'Back',
+    onPressed: onPressed ?? () => _goBack(context),
   );
 }
 
@@ -639,7 +741,7 @@ class BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 4, right: 12)),
-    onPressed: onPressed ?? () => context.canPop() ? context.pop() : context.go('/home'),
+    onPressed: onPressed ?? () => _goBack(context),
     icon: const Icon(Icons.arrow_back_rounded, size: 20),
     label: Text(label, style: Styles.bodyStrong),
   );
@@ -1252,4 +1354,106 @@ class DateBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Two or more [HeroTile]s side by side, or stacked for very large text.
+class HeroTiles extends StatelessWidget {
+  const HeroTiles({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.isLargeText) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.s, children: children);
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s,
+        children: [for (final child in children) Expanded(child: child)],
+      ),
+    );
+  }
+}
+
+/// Small print under a control or a group, level with the text inside it.
+class Note extends StatelessWidget {
+  const Note(this.text, {super.key, this.color});
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: context.isWide ? 0 : Space.l),
+    child: Text(text, style: Styles.small.copyWith(color: color ?? context.colors.muted)),
+  );
+}
+
+/// One choice out of a few, side by side on a track. Full width on phones,
+/// as wide as its words on desktop, stacked for very large text.
+class Segments<T> extends StatelessWidget {
+  const Segments({super.key, required this.options, required this.value, required this.onChanged});
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = context.isWide;
+    final stacked = !wide && context.isLargeText;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    BorderRadius corners(double outer) => BorderRadius.circular(stacked ? Radii.soft : outer);
+    final chosen = corners(wide ? Radii.desktopControl - 2 : Radii.pill);
+
+    Widget segment(T v, String label) {
+      final on = v == value;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        onTap: () => onChanged(v),
+        excludeSemantics: true,
+        child: Material(
+          color: on ? (dark ? c.active : c.surface) : Colors.transparent,
+          borderRadius: chosen,
+          child: InkWell(
+            borderRadius: chosen,
+            onTap: () => onChanged(v),
+            child: Container(
+              constraints: BoxConstraints(minHeight: wide ? 28 : 48),
+              padding: EdgeInsets.symmetric(horizontal: wide ? Space.l : Space.s),
+              alignment: wide ? null : Alignment.center,
+              child: wide ? Center(widthFactor: 1, child: _label(label, on, c)) : _label(label, on, c),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: dark ? c.surface : c.surface2,
+      borderRadius: corners(wide ? Radii.desktopControl : Radii.pill),
+      child: Padding(
+        padding: EdgeInsets.all(wide ? 2 : Space.xs),
+        child: Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (v, label) in options)
+              if (wide || stacked) segment(v, label) else Expanded(child: segment(v, label)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String text, bool on, ObolColors c) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: Styles.label.copyWith(color: on ? c.text : c.muted),
+  );
 }

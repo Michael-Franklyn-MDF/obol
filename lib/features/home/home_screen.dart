@@ -217,7 +217,7 @@ class _Allowance extends StatelessWidget {
         : a.free < 0
         ? 'Your bills are more than the money you have until payday. Review your plan or balance.'
         : 'Tomorrow’s amount will adjust.';
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final large = context.isLargeText;
     final short = MediaQuery.sizeOf(context).height < 700;
 
     final number = Column(
@@ -337,21 +337,7 @@ class _Allowance extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.l),
-        if (large) ...[
-          tiles[0],
-          const SizedBox(height: Space.s),
-          tiles[1],
-        ] else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: tiles[0]),
-                const SizedBox(width: Space.s),
-                Expanded(child: tiles[1]),
-              ],
-            ),
-          ),
+        HeroTiles(children: tiles),
       ],
     );
   }

@@ -204,6 +204,20 @@ void main() {
       );
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     }
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      final n = theme.name;
+      final payday = AppStore(
+        store: MemoryStore(),
+        clock: () => '2026-11-28',
+        initial: demo().state,
+        theme: theme,
+      );
+      await shot(tester, '30-setup-$n', demo(cycle: false, theme: theme), location: '/setup');
+      await shot(tester, '31-start-cycle-$n', payday, location: '/payday');
+      for (final page in ['cycle', 'categories', 'data', 'help']) {
+        await shot(tester, '32-$page-$n', demo(theme: theme), location: '/settings/$page');
+      }
+    }
     debugDisableShadows = true;
   });
 }

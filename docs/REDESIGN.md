@@ -70,7 +70,7 @@ One focused commit or more per step, in this order.
 - [x] **D7 Plan.** Balance-to-payday chart. New helper: balance after each
   unpaid bill, tested for paid, carried-over and same-day bills, no bills,
   and money running out before payday.
-- [ ] **D8 Everything else.** Welcome, setup, payday, pay cycle, categories,
+- [x] **D8 Everything else.** Welcome, setup, payday, pay cycle, categories,
   data, help, settings, recovery, and the segmented control's
   shape. These were not mocked up; they take the
   same parts.

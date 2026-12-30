@@ -65,24 +65,10 @@ class _PlanScreenState extends State<PlanScreen> {
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: context.isWide ? null : 1,
-                child: SizedBox(
-                  width: context.isWide ? null : double.infinity,
-                  child: SegmentedButton<DueKind>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final k in DueKind.values)
-                        ButtonSegment(
-                          value: k,
-                          label: Text(
-                            '${_tabLabel(k)} ${_count(state, k)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                          ),
-                        ),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) => setState(() => _kind = s.first),
-                  ),
+                child: Segments<DueKind>(
+                  value: _kind,
+                  onChanged: (k) => setState(() => _kind = k),
+                  options: [for (final k in DueKind.values) (k, '${_tabLabel(k)} ${_count(state, k)}')],
                 ),
               ),
             ),

@@ -273,6 +273,9 @@ abstract final class Styles {
 extension ObolTheme on BuildContext {
   ObolColors get colors => Theme.of(this).extension<ObolColors>()!;
   bool get reduceMotion => MediaQuery.maybeDisableAnimationsOf(this) ?? false;
+
+  /// Text large enough that things side by side must stack.
+  bool get isLargeText => MediaQuery.textScalerOf(this).scale(1) > 1.3;
   bool get isWide => MediaQuery.sizeOf(this).width >= Space.wide;
 
   /// Card and tile corners: softer on phones, tighter Mac-style on desktop.

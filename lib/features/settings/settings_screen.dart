@@ -44,13 +44,11 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.xl),
-        const SectionHeader('Appearance'),
+        const SectionHeader('Appearance', inset: true),
+        const SizedBox(height: Space.xs),
         _ThemePicker(value: store.theme, onChanged: store.setTheme),
         const SizedBox(height: Space.s),
-        Text(
-          'Text size and reduced motion follow your device’s accessibility settings.',
-          style: Styles.small.copyWith(color: context.colors.muted),
-        ),
+        const Note('Text size and reduced motion follow your device’s accessibility settings.'),
         const SizedBox(height: Space.xl),
         ListGroup(
           children: [
