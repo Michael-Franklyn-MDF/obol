@@ -410,9 +410,115 @@ void main() {
     });
   });
 
+  group('spending', () {
+    testWidgets('picking a category narrows the headline and the expenses to it', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await overview(tester, page: '/spending');
+      Finder row(String name) => find.bySemanticsLabel(RegExp('^$name, KSh'));
+      expect(find.text('Biggest expenses'), findsOneWidget);
+      expect(find.text('Shoes'), findsOneWidget);
+      expect(find.text('Haircut'), findsOneWidget);
+      final title = find.textContaining('takes the most');
+      expect(title, findsOneWidget);
+      final food = row('Food & Groceries');
+      expect(tester.getSemantics(food), isSemantics(isButton: true, isSelected: false, hasTapAction: true));
+
+      await tester.tap(food);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(food), isSemantics(isSelected: true));
+      expect(find.text('Food & Groceries took KSh\u00a06,270.'), findsOneWidget);
+      expect(find.text('Biggest in Food & Groceries'), findsOneWidget);
+      final inFood = overviewSample().dailySpend.where(
+        (x) => x.category == 'cat-food' && x.date.compareTo('2026-10-28') >= 0,
+      );
+      expect(
+        find.textContaining('Food & Groceries · '),
+        findsNWidgets(inFood.where((x) => x.note != '').length),
+      );
+
+      // The same row, or the button, brings everything back.
+      await tester.tap(food);
+      await tester.pumpAndSettle();
+      expect(title, findsOneWidget);
+      await tester.tap(food);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Show every category'));
+      await tester.tap(find.text('Show every category'));
+      await tester.pumpAndSettle();
+      expect(title, findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a category from last time with nothing now, and a cycle with nothing at all', (
+      tester,
+    ) async {
+      final sample = overviewSample();
+      final less = sample.copyWith(
+        dailySpend: [
+          for (final x in sample.dailySpend)
+            if (x.category != 'cat-other' || x.date.compareTo('2026-10-28') < 0) x,
+        ],
+      );
+      await overview(tester, page: '/spending', state: less);
+      await tester.tap(find.text('Other').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing spent on Other.'), findsOneWidget);
+      expect(find.text('Nothing here in this cycle.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await overview(tester, page: '/spending', state: overviewSample(history: false, days: 0));
+      expect(find.text('Nothing spent yet.'), findsOneWidget);
+    });
+  });
+
+  group('trends', () {
+    testWidgets('shows weekdays and every day, with the figures of the day pointed at', (tester) async {
+      await overview(tester, page: '/trends', state: overviewSample(long: true));
+      expect(find.text('This cycle against the last'), findsOneWidget);
+      expect(find.text('Your biggest days are mostly Fridays and Saturdays'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^Average spent on each weekday: Mon KSh .* Sun KSh')),
+        findsOneWidget,
+      );
+      expect(find.text('Tue 10 Nov: KSh 470'), findsOneWidget);
+
+      final grid = find.bySemanticsLabel(RegExp('^What you spent each day from 1 Jun to 10 Nov'));
+      await tester.ensureVisible(grid);
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      // The first square is Monday 1 June; the last row and column are still to come.
+      final box = tester.getRect(grid);
+      final top = box.bottom - 7 * 20 - 6 * 3;
+      await mouse.moveTo(Offset(box.left + 52, top + 10));
+      await tester.pump();
+      expect(find.text('Mon 1 Jun: KSh 400'), findsOneWidget);
+      await mouse.moveTo(Offset(box.left + 52, top + 33));
+      await tester.pump();
+      expect(find.text('Tue 2 Jun: KSh 437'), findsOneWidget);
+      await mouse.moveTo(box.bottomRight - const Offset(4, 4));
+      await tester.pump();
+      expect(find.text('Tue 10 Nov: KSh 470'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('says what is missing on a first cycle', (tester) async {
+      final open = overviewSample(history: false, days: 3);
+      await overview(tester, page: '/trends', state: open, clock: '2026-10-30');
+      expect(find.text('This cycle so far'), findsOneWidget);
+      expect(find.textContaining('After two weeks of spending'), findsOneWidget);
+      expect(find.text('Every day, darker where you spent more'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await overview(tester, page: '/trends', state: overviewSample(history: false, days: 0));
+      expect(find.textContaining('Expenses you add on your phone'), findsOneWidget);
+    });
+  });
+
   testWidgets('each page leads to the next', (tester) async {
     await overview(tester, page: '/payday');
-    for (final label in ['Where it goes', 'Your trends', 'Past pay cycles', 'Back to the start']) {
+    for (final label in ['Where it goes', 'What’s changing', 'Past pay cycles', 'Back to the start']) {
       await tester.ensureVisible(find.text(label));
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();

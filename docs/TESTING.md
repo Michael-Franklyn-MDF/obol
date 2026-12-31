@@ -31,7 +31,7 @@ What the suite covers:
 - `test/data/desktop_store_test.dart` and `test/widgets/desktop_test.dart`:
   opening, replacing and removing a phone backup on a computer, bad files,
   full storage, its date, moving between the overview and the app, the menu,
-  chart labels and hover details, trying out a what if, and every page at 840 to 1920 px and 200% text.
+  chart labels and hover details, trying out a what if, picking a category, the daily grid, and every page at 840 to 1920 px and 200% text.
 - `test/widgets/chart_axis_test.dart`: round axis steps and short labels.
 - `test/widgets/motion_test.dart`: the dock shrinking and returning, the
   opening animation (landing, skipping, reduced motion), sheets opening and

@@ -21,6 +21,8 @@ import 'charts.dart';
 import 'desktop_gate.dart';
 import 'page_parts.dart';
 import 'payday_page.dart';
+import 'spending_page.dart';
+import 'trends_page.dart';
 
 /// Picks a backup and shows it, or says why it can't.
 Future<void> openBackupFlow(BuildContext context) async {
@@ -286,15 +288,27 @@ class _Content extends StatelessWidget {
                 ),
               ],
             ] else ...[
-              if (page == OverviewPage.payday)
-                Rise(
-                  0,
-                  child: PaydayPage(state: state, today: today),
-                )
-              else ...[
-                Rise(0, child: PageHeading(_headline(page))),
-                Rise(1, child: _chart(context, page, height: 280)),
-              ],
+              ...switch (page) {
+                OverviewPage.payday => [
+                  Rise(
+                    0,
+                    child: PaydayPage(state: state, today: today),
+                  ),
+                ],
+                OverviewPage.spending => [
+                  Rise(
+                    0,
+                    child: SpendingPage(state: state, today: today),
+                  ),
+                ],
+                OverviewPage.trends => [
+                  Rise(
+                    0,
+                    child: TrendsPage(state: state, today: today),
+                  ),
+                ],
+                _ => [Rise(0, child: PageHeading(_headline(page))), Rise(1, child: _chart(context, page))],
+              },
               Rise(2, child: NextPage(after: page)),
             ],
           ],
@@ -459,7 +473,7 @@ class _Content extends StatelessWidget {
     );
   }
 
-  Widget _chart(BuildContext context, OverviewPage page, {double height = 200}) {
+  Widget _chart(BuildContext context, OverviewPage page) {
     if (page == OverviewPage.cycles) {
       return HeroPanel(
         glow: false,
@@ -472,13 +486,12 @@ class _Content extends StatelessWidget {
     final f = forecast(state, today)!;
     return PageCard(
       child: switch (page) {
-        OverviewPage.payday => BalanceChart(forecast: f, height: height),
+        OverviewPage.payday => BalanceChart(forecast: f),
         OverviewPage.spending => CategoryBars(totals: categoryTotals(state, today)),
         _ => PaceChart(
           current: currentSpending(state, today)!,
           previous: previousSpending(state),
           day: f.day,
-          height: height,
         ),
       },
     );

@@ -7,6 +7,7 @@ const _last = [
   1200, 640, 2350, 410, 1850, 760, 980, 2900, 520, 610, 1480, 930, 900, 710, 560, //
   1320, 2100, 480, 390, 1240, 870, 1750, 640, 300, 1150, 980, 1420, 760, 1080, 680,
 ];
+const _notes = {1: 'Shoes', 3: 'Supper with friends', 9: 'Bus home', 10: 'Haircut', 12: 'Groceries'};
 const _categories = [
   'cat-food',
   'cat-shopping',
@@ -20,7 +21,8 @@ const _categories = [
 /// the desktop overview was designed with, seen best on 10 November.
 /// Without [history] it is the first cycle; [days] and [spendMore] change how
 /// long and how much was spent.
-AppState overviewSample({bool history = true, int days = 14, int spendMore = 1}) {
+/// [long] adds spending back to June, heaviest on Fridays and Saturdays.
+AppState overviewSample({bool history = true, int days = 14, int spendMore = 1, bool long = false}) {
   List<DailySpend> spending(String id, List<int> amounts, String from, int times) => [
     for (final (i, x) in amounts.indexed)
       DailySpend(
@@ -28,11 +30,24 @@ AppState overviewSample({bool history = true, int days = 14, int spendMore = 1})
         amount: (x * times).toDouble(),
         category: _categories[(i * 5 + x ~/ 100) % _categories.length],
         date: addDays(from, i),
+        note: id == 'n' ? _notes[i] ?? '' : '',
       ),
   ];
   final s = configureCycle(
     AppState(
-      dailySpend: history ? spending('l', _last, '2026-09-28', 1) : const [],
+      dailySpend: [
+        if (long)
+          ...spending(
+            'e',
+            [
+              for (var i = 0; i < 119; i++)
+                400 + i * 37 % 500 + (i % 7 == 4 || i % 7 == 5 ? 1300 : 0) - (i % 11 == 3 ? 400 : 0),
+            ],
+            '2026-06-01',
+            1,
+          ),
+        if (history) ...spending('l', _last, '2026-09-28', 1),
+      ],
       recurring: const [
         RecurringExpense(id: 'net', name: 'Home internet', amount: 3500, dayOfMonth: DayOfMonth.day(15)),
         RecurringExpense(id: 'rent', name: 'Rent', amount: 45000, dayOfMonth: DayOfMonth.day(20)),

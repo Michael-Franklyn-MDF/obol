@@ -183,8 +183,9 @@ sentence compares with a cycle that has no data.
 - [x] **D9.5 To payday and what if.** Balance chart; sliders for daily
   spending, one bill's amount and a one-off purchase; leave a bill out; Reset.
   Any bill can be picked or left out, not only the mockup's rent and wedding.
-- [ ] **D9.6 Spending and Trends.** Categories with biggest expenses,
-  this cycle against the last, weekday bars, the daily grid.
+- [x] **D9.6 Spending and Trends.** Categories with biggest expenses,
+  this cycle against the last, weekday bars, the daily grid. Every weekday
+  shows its average, not only the top one.
 - [ ] **D9.7 Pay cycles.** Bars and table, and how it looks with 0, 1 and
   12 or more cycles.
 - [ ] **Check-in: owner tries it with a real backup.**

@@ -63,6 +63,11 @@ void main() {
           'heroChartPast/$where': (c.heroChartPast, bg),
         },
       };
+      // Each shade of the day grid stands further from the card than the last.
+      final steps = [for (final shade in c.heat) contrast(shade, c.surface)];
+      for (var i = 1; i < steps.length; i++) {
+        expect(steps[i], greaterThan(steps[i - 1] * 1.15), reason: '$name heat $i');
+      }
       for (final MapEntry(:key, value: (a, b)) in marks.entries) {
         expect(contrast(a, b), greaterThanOrEqualTo(3), reason: '$name chart mark $key');
       }

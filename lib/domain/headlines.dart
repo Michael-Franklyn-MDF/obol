@@ -145,6 +145,12 @@ Headline spendingHeadline(AppState state, String today, {Id? category}) {
   final picked = totals.where((c) => c.category.id == category).firstOrNull;
   if (picked != null) {
     final before = picked.before;
+    if (picked.now == 0) {
+      return Headline(
+        'Nothing spent on ${picked.category.name}.',
+        'By this day last time it had taken ${_money(before!)}.',
+      );
+    }
     final share = (picked.now / spent * 100).round();
     return Headline(
       '${picked.category.name} took ${_money(picked.now)}.',
@@ -176,6 +182,12 @@ Headline spendingHeadline(AppState state, String today, {Id? category}) {
         : '${top.category.name} takes the most. ${m.category.name} ${fell ? 'fell' : 'rose'} the furthest.',
     '$base ${m.category.name} is ${_money(m.now - m.before!)} ${fell ? 'lower' : 'higher'} than by this day last time.',
   );
+}
+
+/// Names the weekdays the biggest days mostly fall on, or null without any.
+String? biggestDaysTitle(List<DayTotal> days) {
+  final top = [...biggestWeekdays(days)]..sort();
+  return top.isEmpty ? null : 'Your biggest days are mostly ${top.map(weekdayPlural).join(' and ')}';
 }
 
 Headline trendsHeadline(AppState state, String today) {

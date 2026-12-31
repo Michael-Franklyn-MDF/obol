@@ -6,8 +6,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/dates.dart';
 import '../../domain/format.dart';
 import '../../domain/insights.dart';
+import '../../domain/models.dart';
 import '../../domain/money.dart';
 import '../../ui/theme/tokens.dart';
 
@@ -521,11 +523,17 @@ class ChartKey extends StatelessWidget {
 
 /// Spending by category, each over the same category last time.
 class CategoryBars extends StatelessWidget {
-  const CategoryBars({super.key, required this.totals, this.count = 5});
+  const CategoryBars({super.key, required this.totals, this.count = 5, this.picked, this.onPick});
   final List<CategoryTotal> totals;
 
   /// Categories beyond this many are added up in one last row.
   final int count;
+
+  /// The category that stands out from the rest.
+  final Id? picked;
+
+  /// Makes each category a button.
+  final ValueChanged<Id>? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -536,9 +544,10 @@ class CategoryBars extends StatelessWidget {
     double sum(double Function(CategoryTotal) of) => roundMoney(rest.fold(0.0, (n, t) => n + of(t)));
     final rows = [
       for (final t in whole ? totals : totals.take(count))
-        (name: t.category.name, now: t.now, before: t.before),
+        (id: t.category.id, name: t.category.name, now: t.now, before: t.before),
       if (rest.isNotEmpty)
         (
+          id: null,
           name: '${rest.length} more',
           now: sum((t) => t.now),
           before: compared ? sum((t) => t.before!) : null,
@@ -560,13 +569,15 @@ class CategoryBars extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: Space.m),
             child: ChartKey([(c.chart, 'This cycle', false), (c.chartPast, 'Last cycle, by this day', true)]),
           ),
-        for (final r in rows) _row(context, r.name, r.now, r.before, most),
+        for (final r in rows) _row(context, r.id, r.name, r.now, r.before, most),
       ],
     );
   }
 
-  Widget _row(BuildContext context, String name, double now, double? before, double most) {
+  Widget _row(BuildContext context, Id? id, String name, double now, double? before, double most) {
     final c = context.colors;
+    final onTap = id == null || onPick == null ? null : () => onPick!(id);
+    final selected = id != null && id == picked;
     final change = before == null ? 0.0 : jsRound(now) - jsRound(before);
     final large = context.isLargeText;
     final scale = MediaQuery.textScalerOf(context).scale(1);
@@ -588,6 +599,7 @@ class CategoryBars extends StatelessWidget {
       spacing: 2,
       children: [bar(now, 12, c.chart), if (before != null) bar(before, 5, c.chartPast)],
     );
+    final shownBars = picked == null || selected ? bars : Opacity(opacity: 0.4, child: bars);
     final title = Text(
       name,
       maxLines: 1,
@@ -603,8 +615,23 @@ class CategoryBars extends StatelessWidget {
             style: money(13, weight: FontWeight.w400, letterSpacing: 0).copyWith(color: c.muted),
           );
 
+    Widget tappable(Widget child) => onTap == null
+        ? Padding(padding: const EdgeInsets.symmetric(vertical: 11), child: child)
+        : Material(
+            color: selected ? c.surface2 : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14), child: child),
+            ),
+          );
+
     return Semantics(
       container: true,
+      button: onTap != null,
+      selected: onTap == null ? null : selected,
+      onTap: onTap,
       label:
           '$name, ${_money(now)}'
           '${before == null
@@ -613,23 +640,22 @@ class CategoryBars extends StatelessWidget {
               ? ', the same as by this day last time'
               : ', ${_money(change.abs().toDouble())} ${change < 0 ? 'less' : 'more'} than by this day last time'}',
       child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          child: large
+        child: tappable(
+          large
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: Space.xs,
                   children: [
                     title,
                     Wrap(spacing: Space.m, children: [amount, ?difference]),
-                    bars,
+                    shownBars,
                   ],
                 )
               : Row(
                   spacing: 10,
                   children: [
                     SizedBox(width: 118 * scale, child: title),
-                    Expanded(child: bars),
+                    Expanded(child: shownBars),
                     ConstrainedBox(
                       constraints: BoxConstraints(minWidth: 54 * scale),
                       child: amount,
@@ -750,4 +776,241 @@ class CycleBars extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Average spending from Monday to Sunday, with [top] standing out.
+class WeekdayBars extends StatelessWidget {
+  const WeekdayBars({super.key, required this.averages, required this.top, this.height = 150});
+  final List<double> averages;
+  final int? top;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final most = math.max(1.0, averages.reduce(math.max));
+    return Semantics(
+      container: true,
+      image: true,
+      label:
+          'Average spent on each weekday: '
+          '${[for (final (i, x) in averages.indexed) '${weekdayShort(i)} ${_money(x)}'].join(', ')}.',
+      child: ExcludeSemantics(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: Space.xs,
+            children: [
+              for (final (i, x) in averages.indexed)
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _whole(x),
+                          style: money(
+                            12,
+                            weight: i == top ? FontWeight.w600 : FontWeight.w400,
+                            letterSpacing: 0,
+                          ).copyWith(color: i == top ? c.text : c.muted),
+                        ),
+                      ),
+                      const SizedBox(height: Space.xs),
+                      Container(
+                        width: 24,
+                        height: math.max(2, height * x / most),
+                        decoration: BoxDecoration(
+                          color: i == top ? c.chart : c.chartPast,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                        ),
+                      ),
+                      const SizedBox(height: Space.s),
+                      Text(
+                        weekdayShort(i),
+                        style: Styles.small.copyWith(
+                          color: i == top ? c.text : c.muted,
+                          fontWeight: i == top ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A square for every day, a column for every week, darker where more was
+/// spent. The line below gives the day pointed at, or else the latest.
+class DayGrid extends StatefulWidget {
+  const DayGrid({super.key, required this.days});
+  final List<DayTotal> days;
+
+  @override
+  State<DayGrid> createState() => _DayGridState();
+}
+
+class _DayGridState extends State<DayGrid> {
+  int? _pointed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final scaler = _chartScaler(context);
+    final days = widget.days;
+    final shade = dayShades(days);
+    final shown = days[math.min(_pointed ?? days.length - 1, days.length - 1)];
+    final biggest = days.reduce((a, b) => b.total > a.total ? b : a);
+    final grid = _GridPainter(
+      days: days,
+      shades: [for (final d in days) c.heat[shade(d.total)]],
+      pointed: _pointed,
+      weekdays: [for (var i = 0; i < 7; i++) _text(weekdayShort(i), c.muted, scaler)],
+      month: (date) => _text(formatDayMonth(date).split(' ').last, c.muted, scaler),
+      ring: c.text,
+    );
+    void point(Offset at, double width) {
+      final index = grid.dayAt(at, width);
+      if (index != _pointed) setState(() => _pointed = index);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          image: true,
+          label:
+              'What you spent each day from ${formatDayMonth(days.first.date)} to '
+              '${formatDayMonth(days.last.date)}. The most was ${_money(biggest.total)} on '
+              '${formatShortDate(biggest.date)}.',
+          child: Builder(
+            builder: (context) => MouseRegion(
+              onHover: (e) => point(e.localPosition, context.size!.width),
+              onExit: (_) => setState(() => _pointed = null),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (e) => point(e.localPosition, context.size!.width),
+                child: SizedBox(
+                  height: grid.height,
+                  child: CustomPaint(painter: grid),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.m),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Space.l,
+          runSpacing: Space.s,
+          children: [
+            Text(
+              '${formatShortDate(shown.date)}: ${_money(shown.total)}',
+              style: Styles.small.copyWith(color: c.text),
+            ),
+            ExcludeSemantics(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 3,
+                children: [
+                  Text('Less ', style: Styles.small.copyWith(color: c.muted)),
+                  for (final color in c.heat)
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+                    ),
+                  Text(' More', style: Styles.small.copyWith(color: c.muted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter({
+    required this.days,
+    required this.shades,
+    required this.pointed,
+    required this.weekdays,
+    required this.month,
+    required this.ring,
+  });
+  final List<DayTotal> days;
+  final List<Color> shades;
+  final int? pointed;
+  final List<TextPainter> weekdays;
+  final TextPainter Function(String date) month;
+  final Color ring;
+
+  static const _gap = 3.0;
+
+  /// Squares left empty before the first day, so each row is one weekday.
+  late final int _offset = mondayIndex(days.first.date);
+  late final int _weeks = (_offset + days.length + 6) ~/ 7;
+  late final double _row = math.max(20, weekdays.first.height);
+  late final double _top = weekdays.first.height + 4;
+  late final double _left = weekdays.map((t) => t.width).reduce(math.max) + 10;
+
+  double get height => _top + 7 * _row + 6 * _gap;
+
+  /// One column with its gap; a few weeks do not stretch over the whole card.
+  double _column(double width) => math.min(44, (width - _left + _gap) / _weeks);
+
+  int? dayAt(Offset at, double width) {
+    if (at.dx < _left || at.dy < _top) return null;
+    final week = (at.dx - _left) ~/ _column(width);
+    final index = week * 7 + (at.dy - _top) ~/ (_row + _gap) - _offset;
+    return week < _weeks && at.dy < height && index >= 0 && index < days.length ? index : null;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final column = _column(size.width);
+    for (final i in const [0, 2, 4, 6]) {
+      final label = weekdays[i];
+      label.paint(canvas, Offset(0, _top + i * (_row + _gap) + (_row - label.height) / 2));
+    }
+    for (var i = 0; i < days.length; i++) {
+      final at = i + _offset;
+      final cell = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          _left + at ~/ 7 * column,
+          _top + at % 7 * (_row + _gap),
+          math.max(1, column - _gap),
+          _row,
+        ),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(cell, Paint()..color = shades[i]);
+      if (i == pointed) canvas.drawRRect(cell.inflate(0.5), _stroke(ring, 2));
+    }
+    // Each month is named over the week it starts in, where there is room.
+    var free = double.negativeInfinity;
+    for (var i = 0; i < days.length; i++) {
+      if (i > 0 && !days[i].date.endsWith('-01')) continue;
+      final label = month(days[i].date);
+      final x = _left + (i + _offset) ~/ 7 * column;
+      final next = days.indexWhere((d) => d.date.endsWith('-01'), i + 1);
+      final crowded = i == 0 && next > 0 && _left + (next + _offset) ~/ 7 * column < x + label.width + 8;
+      if (crowded || x < free || x + label.width > size.width) continue;
+      label.paint(canvas, Offset(x, 0));
+      free = x + label.width + 8;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => true;
 }

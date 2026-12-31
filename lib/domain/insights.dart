@@ -350,6 +350,26 @@ int? expensiveWeekday(List<double>? averages) {
   return averages.indexOf(top);
 }
 
+/// The one or two weekdays that hold most of the biggest days, the most
+/// frequent first. Empty when they are spread out or there are too few.
+List<int> biggestWeekdays(List<DayTotal> days) {
+  final shade = dayShades(days);
+  final big = [
+    for (final d in days)
+      if (shade(d.total) == 4) mondayIndex(d.date),
+  ];
+  if (big.length < 6) return const [];
+  final counts = List.filled(7, 0);
+  for (final day in big) {
+    counts[day]++;
+  }
+  final order = [for (var i = 0; i < 7; i++) i]..sort((a, b) => counts[b].compareTo(counts[a]));
+  final [first, second, third, ...] = [for (final day in order) counts[day]];
+  // A close second is named too: 9 Saturdays and 8 Fridays are not "mostly Saturdays".
+  if (first > big.length / 2 && second * 2 < first) return [order[0]];
+  return first + second > big.length / 2 && second > third ? [order[0], order[1]] : const [];
+}
+
 // Pay cycles ------------------------------------------------------------------
 
 typedef CycleRow = ({

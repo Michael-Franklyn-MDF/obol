@@ -44,6 +44,7 @@ class ObolColors extends ThemeExtension<ObolColors> {
     required this.heroDanger,
     required this.chart,
     required this.chartPast,
+    required this.heat,
     required this.heroChart,
     required this.heroChartPast,
   });
@@ -79,6 +80,7 @@ class ObolColors extends ThemeExtension<ObolColors> {
     heroDanger: Color(0xFFFFCFC9),
     chart: Color(0xFF1D57A8),
     chartPast: Color(0xFF8292AB),
+    heat: [Color(0xFFE3EBF5), Color(0xFFBBD0EA), Color(0xFF7FA8DA), Color(0xFF3F76BE), Color(0xFF12407F)],
     heroChart: Color(0xFF9CCBFF),
     heroChartPast: Color(0xFF7488A6),
   );
@@ -114,6 +116,7 @@ class ObolColors extends ThemeExtension<ObolColors> {
     heroDanger: Color(0xFFFFCFC9),
     chart: Color(0xFF6FA8F0),
     chartPast: Color(0xFF7D858F),
+    heat: [Color(0xFF2E3238), Color(0xFF23426B), Color(0xFF2F62A3), Color(0xFF5590DA), Color(0xFFA9D2FF)],
     heroChart: Color(0xFF9CCBFF),
     heroChartPast: Color(0xFF7488A6),
   );
@@ -169,6 +172,9 @@ class ObolColors extends ThemeExtension<ObolColors> {
   final Color chart;
   final Color chartPast;
 
+  /// Shades for one day's spending, from nothing to a lot.
+  final List<Color> heat;
+
   /// Chart marks on a panel, beside [pop].
   final Color heroChart;
   final Color heroChartPast;
@@ -211,6 +217,7 @@ class ObolColors extends ThemeExtension<ObolColors> {
       heroDanger: l(heroDanger, other.heroDanger),
       chart: l(chart, other.chart),
       chartPast: l(chartPast, other.chartPast),
+      heat: [for (final (i, shade) in heat.indexed) l(shade, other.heat[i])],
       heroChart: l(heroChart, other.heroChart),
       heroChartPast: l(heroChartPast, other.heroChartPast),
     );

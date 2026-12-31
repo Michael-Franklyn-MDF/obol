@@ -155,15 +155,7 @@ class _WhatIfCardState extends State<_WhatIfCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: Space.m,
-            children: [
-              Semantics(header: true, child: Text('What if…', style: Styles.headline)),
-              Text('Nothing here changes your real plan', style: Styles.small.copyWith(color: c.muted)),
-            ],
-          ),
+          const CardTitle('What if…', note: 'Nothing here changes your real plan'),
           const SizedBox(height: Space.l),
           if (daysLeft > 0)
             _Slider(

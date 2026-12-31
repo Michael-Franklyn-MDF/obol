@@ -226,6 +226,22 @@ void main() {
     });
   });
 
+  test('the biggest days are named only when one or two weekdays hold most of them', () {
+    List<DayTotal> days(double Function(int i, int weekday) f) => [
+      for (var i = 0; i < 70; i++)
+        if (addDays('2026-06-01', i) case final d) (date: d, total: f(i, mondayIndex(d))),
+    ];
+    expect(biggestWeekdays(days((i, w) => w == 4 || w == 5 ? 2000.0 + i : 500.0 + i)), [5, 4]);
+    expect(biggestWeekdays(days((i, w) => w == 5 ? 2000.0 + i : (i % 3) * 100.0 + 1)), [5]);
+    expect(
+      biggestDaysTitle(days((i, w) => w == 4 || w == 5 ? 2000.0 + i : 500.0 + i)),
+      'Your biggest days are mostly Fridays and Saturdays',
+    );
+    expect(biggestDaysTitle(days((i, w) => w == 5 ? 2000.0 + i : 0)), isNull, reason: 'too few big days');
+    expect(biggestDaysTitle(days((i, _) => 500.0 + i)), isNull);
+    expect(biggestDaysTitle(const []), isNull);
+  });
+
   test('cycle rows end with this one as forecast, and every row adds up', () {
     final s = sample().copyWith(
       finishedCycles: const [

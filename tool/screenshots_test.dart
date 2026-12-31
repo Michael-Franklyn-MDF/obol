@@ -269,6 +269,37 @@ void main() {
       act: () => tryOut(1700),
     );
     await overview('45-payday-840', overviewSample(), page: '/payday', size: const Size(840, 1300));
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview(
+        '46-spending-${theme.name}',
+        overviewSample(),
+        page: '/spending',
+        size: desk,
+        theme: theme,
+      );
+      await overview(
+        '47-trends-${theme.name}',
+        overviewSample(long: true),
+        page: '/trends',
+        size: const Size(1440, 1000),
+        theme: theme,
+      );
+    }
+    await overview(
+      '46-spending-picked',
+      overviewSample(),
+      page: '/spending',
+      size: desk,
+      act: () => tester.tap(find.text('Shopping').first),
+    );
+    await overview(
+      '47-trends-first',
+      overviewSample(history: false, days: 3),
+      page: '/trends',
+      size: desk,
+      today: '2026-10-30',
+    );
+    await overview('47-trends-840', overviewSample(long: true), page: '/trends', size: const Size(840, 1400));
     for (final page in ['payday', 'spending', 'trends', 'cycles']) {
       await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
     }
