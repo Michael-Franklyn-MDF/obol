@@ -169,7 +169,6 @@ class DesktopFrame extends StatelessWidget {
   final ModalRouteTracker modals;
   final Widget child;
 
-  static const sidebarWidth = 220.0;
   static const toolbarHeight = 52.0;
 
   /// Routes shown without the window chrome: first-run screens.
@@ -211,7 +210,7 @@ class DesktopFrame extends StatelessWidget {
             children: [
               _BlockedUnderModal(
                 modals: modals,
-                child: _Sidebar(router: router, path: uri.path, width: sidebarWidth),
+                child: _Sidebar(router: router, path: uri.path, width: context.isLargeText ? 280 : 220),
               ),
               VerticalDivider(width: 1, color: c.separator),
               Expanded(
@@ -232,7 +231,14 @@ class DesktopFrame extends StatelessWidget {
                         context: context,
                         removeTop: true,
                         removeLeft: true,
-                        child: ToolbarTitle(title: _title(uri), child: themed),
+                        // A page hides whatever is drawn before it from screen
+                        // readers. The container keeps that to the page, so the
+                        // sidebar and toolbar can still be reached.
+                        child: Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          child: ToolbarTitle(title: _title(uri), child: themed),
+                        ),
                       ),
                     ),
                   ],
@@ -302,56 +308,64 @@ class _Sidebar extends StatelessWidget {
           container: true,
           explicitChildNodes: true,
           label: 'Main navigation',
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(Space.m, Space.l, Space.m, Space.m),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Space.s),
-                  child: Row(
+          // Fills the window, and scrolls when that is not tall enough.
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Space.m, Space.l, Space.m, Space.m),
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Obol', style: Styles.headline.copyWith(fontSize: 19, letterSpacing: -0.3)),
-                      const SizedBox(width: Space.s),
-                      Flexible(
-                        child: Text(
-                          'Daily clarity',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Styles.small.copyWith(color: c.muted),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Space.s),
+                        child: Row(
+                          children: [
+                            Text('Obol', style: Styles.headline.copyWith(fontSize: 19, letterSpacing: -0.3)),
+                            const SizedBox(width: Space.s),
+                            Flexible(
+                              child: Text(
+                                'Daily clarity',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Styles.small.copyWith(color: c.muted),
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(height: Space.xl),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.s, Space.xs),
+                        child: Text('Overview', style: Styles.label.copyWith(fontSize: 11, color: c.muted)),
+                      ),
+                      for (final t in _tabs)
+                        _SidebarItem(
+                          label: t.label,
+                          icon: path.startsWith(t.path) ? t.selectedIcon : t.icon,
+                          selected: path.startsWith(t.path),
+                          onTap: () => router.go(t.path),
+                        ),
+                      const Spacer(),
+                      if (DesktopGate.fits(context))
+                        _SidebarItem(
+                          label: 'Desktop overview',
+                          icon: Icons.insights_rounded,
+                          selected: false,
+                          onTap: () => DesktopScope.read(context)!.showApp(false),
+                        ),
+                      _SidebarItem(
+                        label: 'Settings',
+                        icon: path.startsWith('/settings') ? Icons.settings_rounded : Icons.settings_outlined,
+                        selected: path.startsWith('/settings'),
+                        onTap: () => router.go('/settings'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: Space.xl),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.s, Space.xs),
-                  child: Text('Overview', style: Styles.label.copyWith(fontSize: 11, color: c.muted)),
-                ),
-                for (final t in _tabs)
-                  _SidebarItem(
-                    label: t.label,
-                    icon: path.startsWith(t.path) ? t.selectedIcon : t.icon,
-                    selected: path.startsWith(t.path),
-                    onTap: () => router.go(t.path),
-                  ),
-                const Spacer(),
-                if (DesktopGate.fits(context))
-                  _SidebarItem(
-                    label: 'Desktop overview',
-                    icon: Icons.insights_rounded,
-                    selected: false,
-                    onTap: () => DesktopScope.read(context)!.showApp(false),
-                  ),
-                _SidebarItem(
-                  label: 'Settings',
-                  icon: path.startsWith('/settings') ? Icons.settings_rounded : Icons.settings_outlined,
-                  selected: path.startsWith('/settings'),
-                  onTap: () => router.go('/settings'),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -378,6 +392,7 @@ class _SidebarItem extends StatelessWidget {
         selected: selected,
         button: true,
         label: label,
+        onTap: onTap,
         excludeSemantics: true,
         child: Material(
           color: selected ? c.accent : Colors.transparent,
@@ -396,12 +411,7 @@ class _SidebarItem extends StatelessWidget {
                     Icon(icon, size: 18, color: selected ? fg : c.muted),
                     const SizedBox(width: Space.s + 2),
                     Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Styles.body.copyWith(fontSize: 14, color: fg, height: 1.3),
-                      ),
+                      child: Text(label, style: Styles.body.copyWith(fontSize: 14, color: fg, height: 1.3)),
                     ),
                   ],
                 ),
@@ -427,6 +437,8 @@ class _Toolbar extends StatelessWidget {
     const compact = Size(0, 32);
     const pad = EdgeInsets.symmetric(horizontal: Space.m);
     final text = Styles.label;
+    // Very large text leaves no room for the whole names beside the title.
+    final short = !context.fitsColumns;
     return Container(
       key: const ValueKey('toolbar'),
       decoration: BoxDecoration(
@@ -462,7 +474,7 @@ class _Toolbar extends StatelessWidget {
                       ),
                       onPressed: () => router.push('/entry?kind=income'),
                       icon: const Icon(Icons.south_west_rounded, size: 16),
-                      label: const Text('Record income'),
+                      label: Text(short ? 'Income' : 'Record income', semanticsLabel: 'Record income'),
                     ),
                   ),
                   const SizedBox(width: Space.s),
@@ -481,7 +493,7 @@ class _Toolbar extends StatelessWidget {
                       ),
                       onPressed: () => router.push('/entry'),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add expense'),
+                      label: Text(short ? 'Expense' : 'Add expense', semanticsLabel: 'Add expense'),
                     ),
                   ),
                 ],
@@ -597,6 +609,8 @@ class _Dock extends StatelessWidget {
                       button: true,
                       label: 'Add expense',
                       hint: 'Long press to record income',
+                      onTap: () => context.push('/entry'),
+                      onLongPress: () => context.push('/entry?kind=income'),
                       excludeSemantics: true,
                       child: TapSource(
                         color: c.pop,
@@ -681,23 +695,25 @@ class _DockButton extends StatelessWidget {
     final c = context.colors;
     final filled = selected && !compact;
     final fg = filled ? c.onActive : c.onDock;
+    final tap = compact ? onExpand : () => context.go(tab.path);
     return Semantics(
       selected: selected,
       button: true,
       label: compact ? '${tab.label}, show all tabs' : tab.label,
+      onTap: tap,
       excludeSemantics: true,
       child: Material(
         color: filled ? c.active : Colors.transparent,
         shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: compact ? onExpand : () => context.go(tab.path),
+          onTap: tap,
           child: AnimatedContainer(
             duration: context.reduceMotion ? Duration.zero : motionBase,
             curve: Curves.easeOutCubic,
             width: compact ? 48 : width,
             height: compact ? 48 : 60,
-            padding: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.center,
             child: FittedBox(
               fit: BoxFit.scaleDown,

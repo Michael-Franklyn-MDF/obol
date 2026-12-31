@@ -117,8 +117,9 @@ overwritten. Users move it with a backup file.
   the keypad) cap their own scaling so they stay usable.
 - `features/shell.dart`: on phones, a floating dock (Home, Activity, Calendar, Plan)
   with a separate Add button (long press: record income); at 840 px and
-  wider, a navigation rail. The dock shrinks to the current tab's icon while
-  scrolling down and returns on scrolling up, at the top, or when tapped. It
+  wider, a sidebar and toolbar (`DesktopFrame`). `TwoColumns` puts the halves
+  of a wide page one above the other when large text needs the room. The dock
+  shrinks to the current tab's icon while scrolling down and returns on scrolling up, at the top, or when tapped. It
   keeps its size while a screen reader is on.
 - `features/desktop/`: the overview at `/overview`, in browsers only (840 px by
   480 px or larger). `DesktopGate` moves between it and the app when the

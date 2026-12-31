@@ -68,18 +68,27 @@ Future<void> shot(
   String? location,
   DesktopStore? desktop,
   Future<void> Function()? act,
+  bool window = false,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
   await tester.pumpWidget(
-    ObolApp(key: UniqueKey(), store: store, desktop: desktop, initialLocation: location),
+    RepaintBoundary(
+      key: const ValueKey('window'),
+      child: ObolApp(key: UniqueKey(), store: store, desktop: desktop, initialLocation: location),
+    ),
   );
   await tester.pumpAndSettle();
   if (act != null) {
     await act();
     await tester.pumpAndSettle();
   }
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+  // The page alone, or with the sidebar and toolbar around it.
+  final boundary = window
+      ? find.byKey(const ValueKey('window')).evaluate().single.renderObject! as RenderRepaintBoundary
+      : tester.renderObject<RenderRepaintBoundary>(
+          find.descendant(of: find.byType(ObolApp), matching: find.byType(RepaintBoundary)).first,
+        );
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -192,7 +201,7 @@ void main() {
         act: () => tester.tap(find.textContaining('Debts')),
       );
     }
-    for (final tab in ['activity', 'calendar', 'plan']) {
+    for (final tab in ['home', 'activity', 'calendar', 'plan']) {
       await shot(
         tester,
         '24-$tab-wide',
@@ -201,6 +210,14 @@ void main() {
         location: '/$tab',
       );
       tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await shot(
+        tester,
+        '26-$tab-840-large',
+        week(ThemePreference.light),
+        size: const Size(840, 1100),
+        location: '/$tab',
+        window: true,
+      );
       await shot(
         tester,
         '25-$tab-large',

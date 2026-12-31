@@ -70,23 +70,17 @@ class HomeScreen extends StatelessWidget {
                         child: PageTitle(eyebrow: formatLongDate(store.today), title: greeting),
                       ),
                       const SizedBox(height: Space.xxl),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                panel,
-                                if (leftover != null) ...[const SizedBox(height: Space.l), leftover],
-                                const SizedBox(height: Space.xxl),
-                                upcoming,
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 40),
-                          Expanded(child: todayList),
-                        ],
+                      TwoColumns(
+                        left: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            panel,
+                            if (leftover != null) ...[const SizedBox(height: Space.l), leftover],
+                            const SizedBox(height: Space.xxl),
+                            upcoming,
+                          ],
+                        ),
+                        right: todayList,
                       ),
                     ],
                   ),

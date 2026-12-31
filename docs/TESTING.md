@@ -26,8 +26,9 @@ What the suite covers:
   its tick, reading, deleting and editing one, keypad sums, drafts, marking a
   bill paid, calendar, plan add and
   validation, theme, payday rollover, the save-failure banner, the wide
-  layout, the expense screen on a 360×640 phone, and no overflow at 200%
-  text on every main screen.
+  layout, the expense screen on a 360×640 phone, names for screen readers,
+  and no overflow at 200% text on every screen and sheet, on a small phone
+  and in wide windows.
 - `test/data/desktop_store_test.dart` and `test/widgets/desktop_test.dart`:
   opening, replacing and removing a phone backup on a computer, bad files,
   full storage, its date, moving between the overview and the app, the menu,
@@ -63,7 +64,7 @@ FLUTTER_ROOT=$(dirname $(dirname $(which flutter))) \
 4. **Upgrade path**: with the old app installed (or its `sw.js` registered),
    deploy the new build and open the site once. It switches to Obol without
    a blank screen, and only the `obol-v3` cache remains.
-5. Resize narrow and wide: dock on phones, navigation rail from 840 px.
+5. Resize narrow and wide: dock on phones, sidebar from 840 px.
 
 ### Phone (installed web app, Android build, iOS)
 

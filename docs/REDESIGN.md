@@ -80,9 +80,10 @@ One focused commit or more per step, in this order.
   same parts.
 - [x] **D9 Desktop.** An overview to look at, not a copy of the phone app. See
   [Desktop overview](#desktop-overview-d9), steps D9.1 to D9.8.
-- [ ] **D10 Finish.** 200% text (the tablet toolbar overflows at 840 px), reduced motion, screen reader labels, web
-  offline check, remove unused styles, update
-  `ARCHITECTURE.md` and `PRD.md` §6.
+- [x] **D10 Finish.** 200% text on every screen and sheet, wide windows
+  included; reduced motion; screen reader labels, with the sidebar and
+  toolbar now reachable; web offline check; unused styles removed;
+  `ARCHITECTURE.md` and `PRD.md` §6 updated.
 
 ## Release
 

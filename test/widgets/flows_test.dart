@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction, Tristate;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
@@ -7,6 +9,7 @@ import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
 import 'package:obol/features/entry/keypad.dart';
+import 'package:obol/ui/theme/app_theme.dart';
 import 'package:obol/ui/theme/tokens.dart';
 import 'package:obol/ui/widgets/common.dart';
 import 'package:obol/ui/widgets/fields.dart';
@@ -793,11 +796,171 @@ void main() {
     });
   }
 
-  for (final location in ['/home', '/calendar', '/plan', '/entry', '/settings', '/settings/cycle']) {
-    testWidgets('$location has no overflow at the narrowest wide width', (tester) async {
-      await pumpApp(tester, newStore(), size: const Size(840, 640), location: location);
-      expect(tester.takeException(), isNull);
-    });
+  for (final location in [
+    '/home',
+    '/calendar',
+    '/plan',
+    '/entry',
+    '/entry?kind=income',
+    '/activity',
+    '/payday',
+    '/settings',
+    '/settings/cycle',
+    '/settings/categories',
+    '/settings/data',
+    '/settings/help',
+    '/welcome',
+    '/setup',
+  ]) {
+    final newUser = location == '/welcome' || location == '/setup';
+    for (final (size, scale) in [
+      (const Size(840, 640), 1.0),
+      (const Size(840, 640), 1.3),
+      (const Size(840, 640), 2.0),
+      (const Size(840, 400), 2.0),
+      (const Size(1440, 900), 2.0),
+    ]) {
+      testWidgets('$location fits a $size window, text ×$scale', (tester) async {
+        await pumpApp(
+          tester,
+          newStore(withCycle: !newUser),
+          size: size,
+          textScale: scale,
+          location: location,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('screen readers can name and press every button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final size in [const Size(390, 844), const Size(1280, 800)]) {
+      for (final location in [
+        '/home',
+        '/calendar',
+        '/plan',
+        '/entry',
+        '/activity',
+        '/payday',
+        '/settings',
+        '/settings/cycle',
+        '/settings/categories',
+        '/settings/data',
+        '/settings/help',
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await pumpApp(tester, newStore(), size: size, location: location);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: '$location $size');
+        final dead = find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return data.flagsCollection.isButton &&
+              data.flagsCollection.isEnabled != Tristate.isFalse &&
+              !data.hasAction(SemanticsAction.tap);
+        });
+        expect(dead, findsNothing, reason: '$location $size');
+      }
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('screen readers reach the sidebar and toolbar, but not under a dialog', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester, newStore(), size: const Size(1280, 800), location: '/plan');
+    for (final name in ['Home', 'Calendar', 'Settings', 'Record income', 'Add expense']) {
+      expect(find.semantics.byLabel(name), findsOne, reason: name);
+    }
+    await tester.tap(find.textContaining('Add recurring'));
+    await tester.pumpAndSettle();
+    expect(find.semantics.byLabel('Calendar'), findsNothing);
+    expect(find.semantics.byLabel('Record income'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a date can be cleared with a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    String? value = '2026-11-28';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Material(
+          child: DateField(
+            label: 'Last payment',
+            value: value,
+            today: today,
+            firstDate: today,
+            lastDate: '2027-11-10',
+            allowClear: true,
+            errorText: 'Choose a later date.',
+            onChanged: (v) => value = v,
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(RegExp('^Last payment, Saturday 28 November'))),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    expect(find.bySemanticsLabel(RegExp('Choose a later date.')), findsWidgets);
+    tester.semantics.tap(find.semantics.byPredicate((node) => node.tooltip == 'Clear Last payment'));
+    expect(value, isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('wide pages use one column when large text needs the room', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Future<(Offset, Offset)> halves(double scale) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, newStore(), size: const Size(1024, 768), textScale: scale);
+      return (
+        tester.getTopLeft(find.text('Safe to spend today')),
+        tester.getTopLeft(find.textContaining('Spent today').last),
+      );
+    }
+
+    final (panel, today) = await halves(1);
+    expect(today.dx, greaterThan(panel.dx + 200));
+    final (largePanel, largeToday) = await halves(2);
+    expect(largeToday.dy, greaterThan(largePanel.dy + 200));
+    expect(find.text('Expense'), findsOneWidget);
+    expect(find.semantics.byLabel('Add expense'), findsOne);
+    semantics.dispose();
+  });
+
+  for (final size in [const Size(360, 640), const Size(840, 640)]) {
+    for (final (name, location, taps) in [
+      ('breakdown', '/home', ['Breakdown']),
+      ('bill', '/home', ['Rent']),
+      ('expense', '/activity', ['Lunch with the whole team']),
+      ('new plan item', '/plan', [RegExp('^Add recurring')]),
+      ('plan item', '/plan', ['Rent']),
+      ('debt', '/plan', [RegExp('^Debts'), RegExp('^Add debt')]),
+      ('category', '/settings/categories', ['Food & Groceries']),
+      ('rename', '/settings/categories', ['Food & Groceries', 'Rename']),
+      ('name', '/settings', [RegExp('^(Your name|Name)')]),
+      ('clear data', '/settings/data', [RegExp('^Clear all')]),
+      ('date', '/settings/cycle', [RegExp('^Sat')]),
+    ]) {
+      testWidgets('the $name sheet fits $size at 200% text', (tester) async {
+        final store = newStore()
+          ..saveSpend(amount: 1250000, category: 'cat-food', date: today, note: 'Lunch with the whole team');
+        await pumpApp(tester, store, size: size, textScale: 2, location: location);
+        for (final tap in taps) {
+          final found = tap is RegExp ? find.textContaining(tap) : find.text('$tap');
+          for (var i = 0; i < 20 && found.evaluate().isEmpty; i++) {
+            await tester.drag(find.byType(ListView).last, const Offset(0, -200));
+            await tester.pumpAndSettle();
+          }
+          final target = found.last;
+          await tester.ensureVisible(target);
+          await tester.pumpAndSettle();
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ModalBarrier).evaluate().length, greaterThan(1), reason: 'the sheet is open');
+      });
+    }
   }
 
   testWidgets('a failed save shows a banner with retry', (tester) async {

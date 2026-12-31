@@ -71,13 +71,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
           alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 5, child: Rise(1, child: panel)),
-                const SizedBox(width: 40),
-                Expanded(flex: 4, child: Rise(2, child: agenda)),
-              ],
+            child: TwoColumns(
+              leftFlex: 5,
+              rightFlex: 4,
+              left: Rise(1, child: panel),
+              right: Rise(2, child: agenda),
             ),
           ),
         ),
@@ -319,6 +317,7 @@ class _DayCell extends StatelessWidget {
               children: [
                 Text(
                   '${int.parse(date.substring(8))}',
+                  softWrap: false,
                   style: Styles.bodyStrong.copyWith(
                     height: 1.2,
                     color: fg,

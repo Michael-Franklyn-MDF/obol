@@ -344,6 +344,22 @@ class RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = context.isWide;
+    // On a phone, large text leaves no room for an amount beside the name.
+    final under = !wide && context.isLargeText;
+    final figure = amount == null
+        ? null
+        : Text.rich(
+            moneySpan(
+              amount!,
+              Styles.bodyStrong.copyWith(
+                color: amountColor ?? (strike ? c.muted : c.text),
+                fontFeatures: const [FontFeature.tabularFigures()],
+                decoration: strike ? TextDecoration.lineThrough : null,
+              ),
+              prefix: amountPrefix,
+              symbolColor: amountColor ?? c.muted,
+            ),
+          );
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
@@ -385,24 +401,11 @@ class RowTile extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(detail!, style: Styles.small.copyWith(color: c.muted)),
                           ],
+                          if (figure != null && under) ...[const SizedBox(height: 2), figure],
                         ],
                       ),
                     ),
-                    if (amount != null) ...[
-                      const SizedBox(width: Space.m),
-                      Text.rich(
-                        moneySpan(
-                          amount!,
-                          Styles.bodyStrong.copyWith(
-                            color: amountColor ?? (strike ? c.muted : c.text),
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            decoration: strike ? TextDecoration.lineThrough : null,
-                          ),
-                          prefix: amountPrefix,
-                          symbolColor: amountColor ?? c.muted,
-                        ),
-                      ),
-                    ],
+                    if (figure != null && !under) ...[const SizedBox(width: Space.m), figure],
                     if (trailing != null) ...[const SizedBox(width: Space.s), trailing!],
                     if (onTap != null && amount == null && trailing == null)
                       Icon(Icons.chevron_right_rounded, color: c.muted),
@@ -766,28 +769,33 @@ class ValueLine extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: Space.s),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: (strong ? Styles.bodyStrong : Styles.body).copyWith(
-              color: strong ? context.colors.text : context.colors.muted,
+  Widget build(BuildContext context) {
+    final name = Text(
+      label,
+      style: (strong ? Styles.bodyStrong : Styles.body).copyWith(
+        color: strong ? context.colors.text : context.colors.muted,
+      ),
+    );
+    final amount = Text(
+      formatMoney(value),
+      style: Styles.bodyStrong.copyWith(
+        color: color ?? context.colors.text,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      // Large text puts the amount on its own line when both don't fit.
+      child: context.isLargeText
+          ? Wrap(alignment: WrapAlignment.spaceBetween, spacing: Space.m, children: [name, amount])
+          : Row(
+              children: [
+                Expanded(child: name),
+                amount,
+              ],
             ),
-          ),
-        ),
-        Text(
-          formatMoney(value),
-          style: Styles.bodyStrong.copyWith(
-            color: color ?? context.colors.text,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class DangerButton extends StatelessWidget {
@@ -1408,6 +1416,41 @@ class HeroTiles extends StatelessWidget {
   }
 }
 
+/// The two halves of a wide page, one above the other when the text is too
+/// large for the window.
+class TwoColumns extends StatelessWidget {
+  const TwoColumns({
+    super.key,
+    required this.left,
+    required this.right,
+    this.leftFlex = 1,
+    this.rightFlex = 1,
+  });
+  final Widget left;
+  final Widget right;
+  final int leftFlex;
+  final int rightFlex;
+
+  @override
+  Widget build(BuildContext context) => context.fitsColumns
+      ? Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: leftFlex, child: left),
+            const SizedBox(width: 40),
+            Expanded(flex: rightFlex, child: right),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            left,
+            const SizedBox(height: Space.xxl),
+            right,
+          ],
+        );
+}
+
 /// Small print under a control or a group, level with the text inside it.
 class Note extends StatelessWidget {
   const Note(this.text, {super.key, this.color});
@@ -1433,7 +1476,7 @@ class Segments<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = context.isWide;
-    final stacked = !wide && context.isLargeText;
+    final stacked = wide ? !context.fitsColumns : context.isLargeText;
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     BorderRadius corners(double outer) => BorderRadius.circular(stacked ? Radii.soft : outer);

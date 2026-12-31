@@ -89,8 +89,15 @@ tests).
 A deep blue panel carries each headline, on cool grey (light) or near-black
 (dark); Geist throughout. Citron marks the Add button; red only for overspending, overdue bills and
 destructive actions. Every text colour meets WCAG AA in both themes. Phones
-get a floating dock with a separate Add button; tablets and desktops get a
-navigation rail and two-column layouts.
+get a floating dock with a separate Add button; wide windows get a sidebar
+and two columns, or one column when large text needs the room.
+
+In a browser, a wide window can also open the desktop overview: five pages
+to look at, each led by one sentence, fed by a backup file from the phone.
+It plans "what if" without changing anything, and automatic sync is left out.
+
+At 200% text nothing is cut off, everything that can be tapped has a name
+for screen readers, and charts can be read day by day without a mouse.
 
 The logo is a coin in six equal pieces with today's piece lifted out: six
 obols made a drachma. The app opens by dealing the pieces, then the navy

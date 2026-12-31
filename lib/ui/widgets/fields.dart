@@ -192,8 +192,10 @@ class DateField extends StatelessWidget {
         container: true,
         button: true,
         label: '$label, ${value == null ? 'not set' : formatLongDate(value!)}',
-        excludeSemantics: true,
+        onTap: () => _pick(context),
+        // The clear button and an error are still read out.
         child: InkWell(
+          excludeFromSemantics: true,
           borderRadius: BorderRadius.circular(context.softRadius),
           onTap: () => _pick(context),
           child: InputDecorator(
@@ -208,7 +210,9 @@ class DateField extends StatelessWidget {
                     )
                   : const Icon(Icons.calendar_today_rounded, size: 20),
             ),
-            child: Text(text, style: Styles.body.copyWith(color: value == null ? c.muted : c.text)),
+            child: ExcludeSemantics(
+              child: Text(text, style: Styles.body.copyWith(color: value == null ? c.muted : c.text)),
+            ),
           ),
         ),
       ),

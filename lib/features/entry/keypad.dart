@@ -124,19 +124,23 @@ class _Key extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
     return Semantics(
       button: true,
       label: _semantic,
+      onTap: tap,
+      onLongPress: onLongPress,
       excludeSemantics: true,
       child: Material(
         color: operator ? c.tint : c.surface,
         borderRadius: BorderRadius.circular(_radius(context)),
         child: InkWell(
           borderRadius: BorderRadius.circular(_radius(context)),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
+          onTap: tap,
           onLongPress: onLongPress,
           child: Center(
             child: label == '⌫'

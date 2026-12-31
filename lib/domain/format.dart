@@ -101,7 +101,6 @@ String formatRelativeDate(String date, String today) {
   };
 }
 
-String weekdayInitial(int mondayIndex) => _weekdaysShort[mondayIndex].substring(0, 1);
 String weekdayShort(int mondayIndex) => _weekdaysShort[mondayIndex];
 
 String plural(int count, String one, [String? many]) => '$count ${count == 1 ? one : (many ?? '${one}s')}';

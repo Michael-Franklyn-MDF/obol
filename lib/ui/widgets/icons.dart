@@ -7,12 +7,6 @@ IconData iconForCategory(Category category) => _match('${category.id} ${category
 
 IconData iconForName(String name) => _match(name);
 
-IconData iconForKind(DueKind kind) => switch (kind) {
-  DueKind.recurring => Icons.autorenew_rounded,
-  DueKind.oneOff => Icons.event_rounded,
-  DueKind.debt => Icons.account_balance_rounded,
-};
-
 String labelForKind(DueKind kind) => switch (kind) {
   DueKind.recurring => 'Recurring',
   DueKind.oneOff => 'One-off',

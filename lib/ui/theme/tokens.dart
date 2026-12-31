@@ -266,7 +266,6 @@ abstract final class Radii {
   static const desktopControl = 8.0;
 }
 
-const motionFast = Duration(milliseconds: 150);
 const motionBase = Duration(milliseconds: 250);
 
 TextStyle geist(double size, FontWeight weight, {double height = 1.4, double letterSpacing = 0}) => TextStyle(
@@ -308,6 +307,9 @@ extension ObolTheme on BuildContext {
   /// Text large enough that things side by side must stack.
   bool get isLargeText => MediaQuery.textScalerOf(this).scale(1) > 1.3;
   bool get isWide => MediaQuery.sizeOf(this).width >= Space.wide;
+
+  /// Wide enough for two columns at this text size.
+  bool get fitsColumns => MediaQuery.sizeOf(this).width >= MediaQuery.textScalerOf(this).scale(Space.wide);
 
   /// Card and tile corners: softer on phones, tighter Mac-style on desktop.
   double get cardRadius => isWide ? Radii.desktopCard : Radii.card;
