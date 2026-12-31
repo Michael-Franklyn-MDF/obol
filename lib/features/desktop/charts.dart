@@ -14,11 +14,13 @@ import '../../domain/models.dart';
 import '../../domain/money.dart';
 import '../../ui/theme/tokens.dart';
 
-String _whole(double amount) => formatNumber(jsRound(amount));
+String _whole(double amount) => formatMoney(jsRound(amount), symbol: false);
 String _money(double amount) => formatMoney(jsRound(amount));
 
-/// `0`, `500`, `25k`, `1.5M`: short enough for an axis.
+/// `0`, `500`, `25k`, `1.5M`: short enough for an axis. Blank while amounts
+/// are hidden.
 String axisLabel(double value) {
+  if (amountsHidden) return '';
   final size = value.abs();
   if (size >= 1000000) return '${formatNumber(value / 1000000)}M';
   if (size >= 1000) return '${formatNumber(value / 1000)}k';
@@ -410,11 +412,12 @@ class BalanceChart extends StatelessWidget {
       ticks: axisTicks(values.reduce(math.min), values.reduce(math.max)),
       count: days.length,
       onHero: onHero,
-      label:
-          'Your balance from ${formatDayMonth(days.first.date)}. '
-          'It is ${_money(f.past.last.balance)} on ${formatDayMonth(f.past.last.date)}'
-          '${f.ahead.isEmpty ? '.' : ' and heading for ${_money(last.balance)} by payday, ${formatDayMonth(last.date)}'
-                    '${before == null ? '' : ', instead of ${_money(before.last.balance)}'}.'}',
+      label: spoken(
+        'Your balance from ${formatDayMonth(days.first.date)}. '
+        'It is ${_money(f.past.last.balance)} on ${formatDayMonth(f.past.last.date)}'
+        '${f.ahead.isEmpty ? '.' : ' and heading for ${_money(last.balance)} by payday, ${formatDayMonth(last.date)}'
+                  '${before == null ? '' : ', instead of ${_money(before.last.balance)}'}.'}',
+      ),
       pointAt: (i) => days[i].balance,
       start: now,
       details: (i) => (
@@ -531,9 +534,10 @@ class PaceChart extends StatelessWidget {
       ticks: axisTicks(0, math.max(now.last, before?.last ?? 0)),
       count: count,
       right: before == null ? null : lastLabel,
-      label:
-          'Spending added up day by day. This cycle has reached ${_money(now.last)} on day $day'
-          '${before == null ? '.' : '. The last one was at ${_money(beforeAt(day - 1)!)} by then and ended at ${_money(before.last)}.'}',
+      label: spoken(
+        'Spending added up day by day. This cycle has reached ${_money(now.last)} on day $day'
+        '${before == null ? '.' : '. The last one was at ${_money(beforeAt(day - 1)!)} by then and ended at ${_money(before.last)}.'}',
+      ),
       start: day - 1,
       pointAt: (i) => i < now.length ? now[i] : beforeAt(i) ?? now.last,
       details: (i) => (
@@ -750,13 +754,14 @@ class CategoryBars extends StatelessWidget {
       button: onTap != null,
       selected: onTap == null ? null : selected,
       onTap: onTap,
-      label:
-          '$name, ${_money(now)}'
-          '${before == null
-              ? ''
-              : change == 0
-              ? ', the same as by this day last time'
-              : ', ${_money(change.abs().toDouble())} ${change < 0 ? 'less' : 'more'} than by this day last time'}',
+      label: spoken(
+        '$name, ${_money(now)}'
+        '${before == null
+            ? ''
+            : change == 0
+            ? ', the same as by this day last time'
+            : ', ${_money(change.abs().toDouble())} ${change < 0 ? 'less' : 'more'} than by this day last time'}',
+      ),
       child: ExcludeSemantics(
         child: tappable(
           large
@@ -845,10 +850,11 @@ class CycleBars extends StatelessWidget {
     final parts = [(r.bills, c.heroChartPast), (r.spent, c.heroChart), (math.max(0.0, r.left), c.pop)];
     return Semantics(
       container: true,
-      label:
-          '${r.isForecast ? 'This cycle, forecast' : 'Cycle ending ${formatDayMonth(r.end)}'}: '
-          '${r.billsKnown ? 'bills ${_money(r.bills)}, ' : ''}spending ${_money(r.spent)}, '
-          '${r.left < 0 ? 'short by ${_money(-r.left)}' : 'left over ${_money(r.left)}'}',
+      label: spoken(
+        '${r.isForecast ? 'This cycle, forecast' : 'Cycle ending ${formatDayMonth(r.end)}'}: '
+        '${r.billsKnown ? 'bills ${_money(r.bills)}, ' : ''}spending ${_money(r.spent)}, '
+        '${r.left < 0 ? 'short by ${_money(-r.left)}' : 'left over ${_money(r.left)}'}',
+      ),
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: roomy ? 8 : 5),
@@ -915,9 +921,10 @@ class WeekdayBars extends StatelessWidget {
     return Semantics(
       container: true,
       image: true,
-      label:
-          'Average spent on each weekday: '
-          '${[for (final (i, x) in averages.indexed) '${weekdayShort(i)} ${_money(x)}'].join(', ')}.',
+      label: spoken(
+        'Average spent on each weekday: '
+        '${[for (final (i, x) in averages.indexed) '${weekdayShort(i)} ${_money(x)}'].join(', ')}.',
+      ),
       child: ExcludeSemantics(
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.5,
@@ -1013,10 +1020,11 @@ class _DayGridState extends State<DayGrid> {
           weekly: true,
           figures: (i) => '${formatShortDate(days[i].date)}, ${_money(days[i].total)}',
           onPoint: (i) => setState(() => _pointed = i),
-          label:
-              'What you spent each day from ${formatDayMonth(days.first.date)} to '
-              '${formatDayMonth(days.last.date)}. The most was ${_money(biggest.total)} on '
-              '${formatShortDate(biggest.date)}.',
+          label: spoken(
+            'What you spent each day from ${formatDayMonth(days.first.date)} to '
+            '${formatDayMonth(days.last.date)}. The most was ${_money(biggest.total)} on '
+            '${formatShortDate(biggest.date)}.',
+          ),
           child: Builder(
             builder: (context) => MouseRegion(
               onHover: (e) => point(e.localPosition, context.size!.width),

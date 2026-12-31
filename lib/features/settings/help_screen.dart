@@ -28,6 +28,12 @@ const _faq = [
     'Go to Settings → Pay cycle and correct “Money until payday”. Your spending history stays as it is.',
   ),
   (
+    'How do I keep others from seeing my money?',
+    'Tap the eye on Home to hide every amount until you tap it again. On a phone you can also lock Obol in '
+        'Settings, so it asks for your fingerprint, face or phone PIN. Obol never sees any of those. The lock covers '
+        'the app only: a backup you export can be read by anyone who has the file.',
+  ),
+  (
     'Where is my data?',
     'Only on this device. Export a backup in Settings → Your data before you change phones or clear your browser.',
   ),

@@ -17,6 +17,7 @@ import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../onboarding/onboarding_frame.dart';
+import '../settings/privacy_settings.dart';
 import 'charts.dart';
 import 'cycles_page.dart';
 import 'desktop_gate.dart';
@@ -151,6 +152,7 @@ class _Menu extends StatelessWidget {
     final c = context.colors;
     final backup = this.backup;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final hidden = context.store.prefs.hideAmounts;
     Widget link(IconData icon, String label, VoidCallback onPressed) => TextButton.icon(
       style: const ButtonStyle(alignment: AlignmentDirectional.centerStart),
       onPressed: onPressed,
@@ -199,6 +201,7 @@ class _Menu extends StatelessWidget {
             dark ? 'Light' : 'Dark',
             () => context.storeRead.setTheme(dark ? ThemePreference.light : ThemePreference.dark),
           ),
+          link(hideAmountsIcon(hidden), hideAmountsLabel(hidden), context.storeRead.toggleAmounts),
           link(
             Icons.open_in_full_rounded,
             'Open the full app',

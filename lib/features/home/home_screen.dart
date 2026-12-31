@@ -14,6 +14,7 @@ import '../../ui/widgets/obol_mark.dart';
 import '../../ui/widgets/tick_arc.dart';
 import '../activity/entry_sheets.dart';
 import '../bills/bill_sheet.dart';
+import '../settings/privacy_settings.dart';
 import '../shell.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -116,6 +117,7 @@ class _PanelHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final hidden = context.store.prefs.hideAmounts;
     return Row(
       children: [
         ObolMark(size: 38, coin: c.onHero, slice: c.pop),
@@ -131,6 +133,12 @@ class _PanelHeader extends StatelessWidget {
               Text(date, style: Styles.small.copyWith(color: c.heroMuted)),
             ],
           ),
+        ),
+        const SizedBox(width: Space.s),
+        HeroIconButton(
+          icon: hideAmountsIcon(hidden),
+          tooltip: hideAmountsLabel(hidden),
+          onPressed: context.storeRead.toggleAmounts,
         ),
         const SizedBox(width: Space.s),
         HeroIconButton(
@@ -248,10 +256,11 @@ class _Allowance extends StatelessWidget {
     final gauge = Semantics(
       container: true,
       button: true,
-      label:
-          'Safe to spend today, ${formatMoney(a.safe)}, of ${formatMoney(a.daily)} for today. '
-          'Spent ${formatMoney(a.spentToday)} today. Payday ${formatShortDate(cycle.nextPayday)}, '
-          '${plural(a.days, 'day')} away. ${message ?? ''} Show how it works.',
+      label: spoken(
+        'Safe to spend today, ${formatMoney(a.safe)}, of ${formatMoney(a.daily)} for today. '
+        'Spent ${formatMoney(a.spentToday)} today. Payday ${formatShortDate(cycle.nextPayday)}, '
+        '${plural(a.days, 'day')} away. ${message ?? ''} Show how it works.',
+      ),
       excludeSemantics: true,
       onTap: () => showBreakdownSheet(context),
       child: TapSource(

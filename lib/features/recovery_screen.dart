@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_lock.dart';
 import '../data/backup_io.dart';
 import '../data/storage.dart';
 import '../domain/dates.dart';
 import '../ui/theme/app_theme.dart';
 import '../ui/theme/tokens.dart';
 import '../ui/widgets/common.dart';
+import 'lock.dart';
 
 /// Shown instead of the app when saved data can't be read. Nothing is written
 /// unless the user chooses to start fresh, and even then the original text is
@@ -17,6 +19,7 @@ class RecoveryApp extends StatelessWidget {
     required this.message,
     required this.raw,
     required this.onRecovered,
+    this.lock,
   });
 
   final KeyValueStore store;
@@ -24,12 +27,16 @@ class RecoveryApp extends StatelessWidget {
   final String? raw;
   final Future<void> Function() onRecovered;
 
+  /// The data can be exported here too, so the lock still applies.
+  final AppLock? lock;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Obol',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
+    builder: (_, child) => lock == null ? child! : LockGate(lock: lock!, child: child!),
     home: _RecoveryScreen(app: this),
   );
 }

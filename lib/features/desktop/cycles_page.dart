@@ -114,7 +114,7 @@ class CycleTable extends StatelessWidget {
       final name = r.isForecast
           ? 'This cycle, forecast'
           : '${formatDayMonth(r.start)} to ${formatDayMonth(r.end)}$ended';
-      String whole(double x) => formatNumber(jsRound(x));
+      String whole(double x) => formatMoney(jsRound(x), symbol: false);
       final amounts = [whole(r.moneyIn), r.billsKnown ? whole(r.bills) : '–', whole(r.spent), whole(r.left)];
       final title = Text(name, style: Styles.body.copyWith(fontSize: 14, fontWeight: weight));
       Text amount(int i) => Text(
@@ -127,10 +127,11 @@ class CycleTable extends StatelessWidget {
       );
       return Semantics(
         container: true,
-        label:
-            '$name: money in ${amounts[0]}, '
-            'bills ${r.billsKnown ? amounts[1] : 'not included'}, spending ${amounts[2]}, '
-            '${r.left < 0 ? 'short by ${whole(-r.left)}' : 'left over ${amounts[3]}'}',
+        label: spoken(
+          '$name: money in ${amounts[0]}, '
+          'bills ${r.billsKnown ? amounts[1] : 'not included'}, spending ${amounts[2]}, '
+          '${r.left < 0 ? 'short by ${whole(-r.left)}' : 'left over ${amounts[3]}'}',
+        ),
         child: ExcludeSemantics(
           child: Container(
             decoration: line,

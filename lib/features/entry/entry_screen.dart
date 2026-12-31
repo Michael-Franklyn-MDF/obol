@@ -403,7 +403,7 @@ class _EntryScreenState extends State<EntryScreen> {
                                               : _isEdit
                                               ? 'Save changes'
                                               : (value != null && value > 0
-                                                    ? 'Save ${formatMoney(value)}'
+                                                    ? 'Save ${formatMoney(value, show: true)}'
                                                     : 'Add expense'),
                                         ),
                                       ],
@@ -450,8 +450,8 @@ class _AmountDisplay extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       label:
-          'Amount ${formatMoney(value ?? 0)}${expression != null ? ', from $expression' : ''}'
-          '${note != null ? '. $note' : ''}',
+          'Amount ${formatMoney(value ?? 0, show: true)}${expression != null ? ', from $expression' : ''}'
+          '${note != null ? '. ${spoken(note)}' : ''}',
       excludeSemantics: true,
       child: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.4,
@@ -469,6 +469,7 @@ class _AmountDisplay extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 220),
               child: MoneyText(
                 value ?? 0,
+                show: true,
                 style: money(60),
                 color: value == null ? c.heroMuted : c.onHero,
                 symbolColor: c.heroMuted,

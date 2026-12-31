@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/app_lock.dart';
 import 'data/app_store.dart';
 import 'data/desktop_store.dart';
 import 'data/prefs.dart';
@@ -10,6 +11,7 @@ import 'features/desktop/desktop_gate.dart';
 import 'features/desktop/overview_screen.dart';
 import 'features/entry/entry_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/lock.dart';
 import 'features/onboarding/setup_flow.dart';
 import 'features/onboarding/welcome_screen.dart';
 import 'features/payday/payday_screen.dart';
@@ -103,8 +105,18 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
     );
 
 class ObolApp extends StatefulWidget {
-  const ObolApp({super.key, required this.store, this.desktop, this.initialLocation, this.splash = false});
+  const ObolApp({
+    super.key,
+    required this.store,
+    this.lock,
+    this.desktop,
+    this.initialLocation,
+    this.splash = false,
+  });
   final AppStore store;
+
+  /// Null where the phone's lock can't be used, as in browsers.
+  final AppLock? lock;
 
   /// Set in browsers, where a large window shows the desktop overview.
   final DesktopStore? desktop;
@@ -144,7 +156,7 @@ class _ObolAppState extends State<ObolApp> {
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
-          themeMode: switch (widget.store.theme) {
+          themeMode: switch (widget.store.prefs.theme) {
             ThemePreference.system => ThemeMode.system,
             ThemePreference.light => ThemeMode.light,
             ThemePreference.dark => ThemeMode.dark,
@@ -160,7 +172,12 @@ class _ObolAppState extends State<ObolApp> {
                 ),
               ),
             );
-            return widget.splash ? SplashGate(child: app) : app;
+            final opening = widget.splash ? SplashGate(child: app) : app;
+            final lock = widget.lock;
+            return LockScope(
+              lock: lock,
+              child: lock == null ? opening : LockGate(lock: lock, child: opening),
+            );
           },
         ),
       ),
