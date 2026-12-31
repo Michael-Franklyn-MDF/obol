@@ -100,7 +100,7 @@ One focused commit or more per step, in this order.
 
 Look: "Desktop 2: K + L" in the
 [design canvas](https://claude.ai/artifact/HoN4QhWy7oippuEcShEQgJ), design M.
-Status: built 2026-12-31, not live yet.
+Status: built and released 2026-12-31.
 
 ### What it is
 
