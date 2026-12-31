@@ -5,6 +5,7 @@ import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/tick_arc.dart';
+import '../desktop/desktop_gate.dart';
 import '../settings/data_screen.dart';
 import 'onboarding_frame.dart';
 
@@ -53,13 +54,24 @@ class WelcomeScreen extends StatelessWidget {
         onPressed: () => context.push('/setup'),
         child: const Text('Get started'),
       ),
-      secondary: TextButton(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-        onPressed: () async {
-          final restored = await importBackupFlow(context);
-          if (restored && context.mounted && context.storeRead.hasCycle) context.go('/home');
-        },
-        child: const Text('Restore a backup'),
+      secondary: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () async {
+              final restored = await importBackupFlow(context);
+              if (restored && context.mounted && context.storeRead.hasCycle) context.go('/home');
+            },
+            child: const Text('Restore a backup'),
+          ),
+          if (DesktopGate.fits(context))
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => DesktopScope.read(context)!.showApp(false),
+              child: const Text('Just look at my phone’s backup'),
+            ),
+        ],
       ),
       children: [
         ListGroup(

@@ -94,6 +94,10 @@ the React app; to regenerate, check out that commit.
   web app's, so they move both ways. Two optional fields are new: `cycles`
   (finished pay cycles) and `exportedAt` (when the backup was made). Older
   versions open such files but drop the fields.
+- `desktop_store.dart`: `DesktopStore`, the phone backup being looked at in a
+  browser. Saved under `obol-desktop-view`, never in the app's own data.
+  `readBackup` works out the day it was made, which is "today" for its
+  figures. `obol-desktop-app` is set when the full app was chosen instead.
 - `prefs.dart`: theme choice (system, light, dark) under
   `salary-planner-prefs`, separate from the data.
 
@@ -116,6 +120,9 @@ overwritten. Users move it with a backup file.
   wider, a navigation rail. The dock shrinks to the current tab's icon while
   scrolling down and returns on scrolling up, at the top, or when tapped. It
   keeps its size while a screen reader is on.
+- `features/desktop/`: the overview at `/overview`, in browsers only (840 px by
+  480 px or larger). `DesktopGate` moves between it and the app when the
+  window or the choice changes, but never while an entry or a sheet is open.
 - `ui/motion.dart`: pages and sheets grow from what was tapped, and fold back
   into it (`growPage`, `GrowSurface`). Wrap tappable things in `TapSource` so
   their shape and colour are used; anything else grows from the finger. Tabs

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'desktop/desktop_gate.dart';
 import '../ui/motion.dart';
 import '../ui/store_scope.dart';
 import '../ui/theme/app_theme.dart';
@@ -172,7 +173,8 @@ class DesktopFrame extends StatelessWidget {
   static const toolbarHeight = 52.0;
 
   /// Routes shown without the window chrome: first-run screens.
-  static bool _bare(String path) => path.isEmpty || path == '/' || path == '/welcome' || path == '/setup';
+  static bool _bare(String path) =>
+      path.isEmpty || path == '/' || path == '/welcome' || path == '/setup' || path == overviewPath;
 
   static String _title(Uri uri) {
     final path = uri.path;
@@ -335,6 +337,13 @@ class _Sidebar extends StatelessWidget {
                     onTap: () => router.go(t.path),
                   ),
                 const Spacer(),
+                if (DesktopGate.fits(context))
+                  _SidebarItem(
+                    label: 'Desktop overview',
+                    icon: Icons.insights_rounded,
+                    selected: false,
+                    onTap: () => DesktopScope.read(context)!.showApp(false),
+                  ),
                 _SidebarItem(
                   label: 'Settings',
                   icon: path.startsWith('/settings') ? Icons.settings_rounded : Icons.settings_outlined,

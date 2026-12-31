@@ -118,7 +118,7 @@ Status: planned 2026-12-30, being built.
    computer's, or averages would sink as the file gets older. The date is
    always shown, with a reminder once payday has passed.
 3. **Only in a computer-sized browser window**: web, at least 840 px wide and
-   600 px high, so a phone turned sideways keeps the phone app. The Android
+   480 px high (small laptops zoomed in have little more), so a phone turned sideways keeps the phone app. The Android
    app does not change. A smaller window shows the phone app as now.
 4. **Data already in that browser stays reachable.** If someone uses Obol in
    the browser itself, the overview reads that data until a backup is opened,
@@ -175,7 +175,7 @@ sentence compares with a cycle that has no data.
 - [x] **D9.2 The sums.** `lib/domain/insights.dart` and `headlines.dart`: pace, forecast and what-if
   line, categories, comparison, weekday averages, daily grid, cycles, and the
   sentences. Checked against the mockup's sample money.
-- [ ] **D9.3 Opening a backup.** Its own store, the first screen (how to export
+- [x] **D9.3 Opening a backup.** Its own store, the first screen (how to export
   on the phone, then Open backup), opening a newer one, bad files, removing it.
 - [ ] **D9.4 Frame and Overview.** Side menu, headline panel, four figures and
   a section per question; light and dark.

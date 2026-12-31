@@ -2,9 +2,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_store.dart';
+import 'data/desktop_store.dart';
 import 'data/prefs.dart';
 import 'features/activity/activity_screen.dart';
 import 'features/calendar/calendar_screen.dart';
+import 'features/desktop/desktop_gate.dart';
+import 'features/desktop/overview_screen.dart';
 import 'features/entry/entry_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/onboarding/setup_flow.dart';
@@ -38,6 +41,10 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
       routes: [
         GoRoute(path: '/', redirect: (_, _) => store.hasCycle ? '/home' : '/welcome'),
         GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+        GoRoute(
+          path: overviewPath,
+          pageBuilder: (_, _) => const NoTransitionPage(child: OverviewScreen()),
+        ),
         GoRoute(path: '/setup', pageBuilder: (_, state) => growPage(state, const SetupFlow())),
         ShellRoute(
           builder: (context, state, child) => AppShell(location: state.uri.path, child: child),
@@ -92,8 +99,11 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
     );
 
 class ObolApp extends StatefulWidget {
-  const ObolApp({super.key, required this.store, this.initialLocation, this.splash = false});
+  const ObolApp({super.key, required this.store, this.desktop, this.initialLocation, this.splash = false});
   final AppStore store;
+
+  /// Set in browsers, where a large window shows the desktop overview.
+  final DesktopStore? desktop;
 
   /// Plays the opening animation over the first page.
   final bool splash;
@@ -121,29 +131,34 @@ class _ObolAppState extends State<ObolApp> {
   @override
   Widget build(BuildContext context) => StoreScope(
     store: widget.store,
-    child: ListenableBuilder(
-      listenable: widget.store,
-      builder: (context, _) => MaterialApp.router(
-        title: 'Obol',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: switch (widget.store.theme) {
-          ThemePreference.system => ThemeMode.system,
-          ThemePreference.light => ThemeMode.light,
-          ThemePreference.dark => ThemeMode.dark,
-        },
-        routerConfig: _router,
-        builder: (context, child) {
-          final app = SaveErrorBanner(
-            child: DesktopFrame(
-              router: _router,
-              modals: _modals,
-              child: TapTracker(child: child!),
-            ),
-          );
-          return widget.splash ? SplashGate(child: app) : app;
-        },
+    child: DesktopScope(
+      desktop: widget.desktop,
+      child: ListenableBuilder(
+        listenable: widget.store,
+        builder: (context, _) => MaterialApp.router(
+          title: 'Obol',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: switch (widget.store.theme) {
+            ThemePreference.system => ThemeMode.system,
+            ThemePreference.light => ThemeMode.light,
+            ThemePreference.dark => ThemeMode.dark,
+          },
+          routerConfig: _router,
+          builder: (context, child) {
+            final app = SaveErrorBanner(
+              child: DesktopFrame(
+                router: _router,
+                modals: _modals,
+                child: TapTracker(
+                  child: DesktopGate(router: _router, modals: _modals, child: child!),
+                ),
+              ),
+            );
+            return widget.splash ? SplashGate(child: app) : app;
+          },
+        ),
       ),
     ),
   );

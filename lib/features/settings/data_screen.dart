@@ -23,7 +23,7 @@ Future<bool> importBackupFlow(BuildContext context) async {
   final store = context.storeRead;
   final String? text;
   try {
-    text = await pickTextFile();
+    text = (await pickTextFile())?.text;
   } catch (e) {
     if (context.mounted) showMessage(context, 'The file could not be opened: $e');
     return false;

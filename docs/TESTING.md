@@ -28,6 +28,9 @@ What the suite covers:
   validation, theme, payday rollover, the save-failure banner, the wide
   layout, the expense screen on a 360×640 phone, and no overflow at 200%
   text on every main screen.
+- `test/data/desktop_store_test.dart` and `test/widgets/desktop_test.dart`:
+  opening, replacing and removing a phone backup on a computer, bad files,
+  full storage, its date, and moving between the overview and the app.
 - `test/widgets/motion_test.dart`: the dock shrinking and returning, the
   opening animation (landing, skipping, reduced motion), sheets opening and
   closing, taps while a page is still growing, and the iOS back swipe.

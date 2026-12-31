@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'data/app_store.dart';
+import 'data/desktop_store.dart';
 import 'data/prefs.dart';
 import 'data/storage.dart';
 import 'features/recovery_screen.dart';
@@ -15,6 +17,7 @@ Future<void> main() async {
       runApp(
         ObolApp(
           store: AppStore(store: store, initial: state, theme: theme),
+          desktop: kIsWeb ? DesktopStore.load(store) : null,
           splash: true,
         ),
       );
