@@ -9,9 +9,9 @@ browser's `localStorage`).
 Dependencies are deliberately few: `go_router`, `shared_preferences`,
 `file_selector`, `share_plus`, and `material_ui` (Flutter's Material library,
 which moved out of `package:flutter` in 3.50). State is a single
-`ChangeNotifier`; there is no state-management library. Fonts (Inter for UI,
-Lora for money) are bundled in `assets/fonts/` with their OFL licences, so
-nothing is fetched at runtime.
+`ChangeNotifier`; there is no state-management library. The font (Geist) is
+bundled in `assets/fonts/` with its OFL licence, so nothing is fetched at
+runtime.
 
 ```
 lib/
@@ -50,10 +50,13 @@ Pure functions over immutable models. "Today" is always passed in as a
     figure.
   - `configureCycle`, `updateCycle` (edit without restarting), `payBill` /
     `unpayBill`, `rollover` (on payday: new opening balance, unpaid bills
-    carried).
+    carried, and the finished cycle's totals kept as a `FinishedCycle`).
 - `calendar.dart`: due dates. Recurring items and debts repeat monthly on a
   day (1–31 or "last"); a day past the end of a short month falls on its
   last day; debts stop after `endDate`; one-offs appear on their date.
+- `insights.dart`: the sums for the desktop overview (pace, forecast and
+  what-ifs, last-cycle comparison, categories, habits, cycle rows), as of a
+  given date. `headlines.dart` picks each page's sentence from them by rule.
 - `calc.dart`: the older monthly summary, kept for parity.
 - `migrate.dart`: accepts schema v1–v4 and returns v4; rejects newer schemas.
 - `format.dart`, `money.dart`: `KSh` formatting and rounding that match
@@ -88,7 +91,13 @@ the React app; to regenerate, check out that commit.
 - `backup.dart` / `backup_io.dart`: export as indented JSON
   (`obol-backup-YYYY-MM-DD.json`; download on the web, share sheet on
   mobile), import through the file picker. Backups are the same format as the
-  web app's, so they move both ways.
+  web app's, so they move both ways. Two optional fields are new: `cycles`
+  (finished pay cycles) and `exportedAt` (when the backup was made). Older
+  versions open such files but drop the fields.
+- `desktop_store.dart`: `DesktopStore`, the phone backup being looked at in a
+  browser. Saved under `obol-desktop-view`, never in the app's own data.
+  `readBackup` works out the day it was made, which is "today" for its
+  figures. `obol-desktop-app` is set when the full app was chosen instead.
 - `prefs.dart`: theme choice (system, light, dark) under
   `salary-planner-prefs`, separate from the data.
 
@@ -106,11 +115,19 @@ overwritten. Users move it with a backup file.
 - Text size and reduced motion follow the system. Layouts are tested at 200%
   text on a 360×640 phone. A few dense controls (the dock, calendar cells,
   the keypad) cap their own scaling so they stay usable.
-- `features/shell.dart`: on phones, a floating dock (Home, Calendar, Plan)
+- `features/shell.dart`: on phones, a floating dock (Home, Activity, Calendar, Plan)
   with a separate Add button (long press: record income); at 840 px and
-  wider, a navigation rail. The dock shrinks to the current tab's icon while
-  scrolling down and returns on scrolling up, at the top, or when tapped. It
+  wider, a sidebar and toolbar (`DesktopFrame`). `TwoColumns` puts the halves
+  of a wide page one above the other when large text needs the room. The dock
+  shrinks to the current tab's icon while scrolling down and returns on scrolling up, at the top, or when tapped. It
   keeps its size while a screen reader is on.
+- `features/desktop/`: the overview at `/overview`, in browsers only (840 px by
+  480 px or larger). `DesktopGate` moves between it and the app when the
+  window or the choice changes, but never while an entry or a sheet is open.
+  `OverviewPage` lists the pages in its menu; `charts.dart` paints the charts
+  from `insights.dart`, with a sentence for screen readers and the figures of each day on hover, from
+  the arrow keys or from a screen reader (`_Steps`).
+  `PaydayPage` keeps its what if in widget state only, so nothing can save it.
 - `ui/motion.dart`: pages and sheets grow from what was tapped, and fold back
   into it (`growPage`, `GrowSurface`). Wrap tappable things in `TapSource` so
   their shape and colour are used; anything else grows from the finger. Tabs
@@ -119,8 +136,17 @@ overwritten. Users move it with a backup file.
   card is wrapped in `SplashTarget` (`ui/splash_scope.dart`), or fades if
   there is none. Tapping skips it.
 - With reduced motion there is no splash, growing, rising or counting.
+- `HeroPanel` (in `ui/widgets/common.dart`) is the blue panel. Text is safe
+  between `heroTop` and `heroMid`; its bright lower edge (`heroGlow`) only
+  takes tiles. `ui/widgets/tick_arc.dart` draws the gauge on Home and Add
+  expense; text above 130% gets a plain number and bar instead.
+- `features/tab_page.dart` is the frame Activity, Calendar and Plan share: a
+  scrolling column led by a `TabPanel`. Their charts read two helpers:
+  `spentPerDay` (`domain/calc.dart`) and `balanceSteps` (`domain/cycle.dart`).
 - `ui/widgets/obol_mark.dart` draws the logo, for the app and for the icons.
-- Confirmations are snackbars with Undo instead of separate pages.
+- A save is confirmed by its own button (`DoneButton`: it closes into a
+  circle and draws a tick); deleting, restoring and starting a cycle use
+  snackbars with Undo.
 
 ## Navigation
 

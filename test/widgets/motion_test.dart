@@ -6,6 +6,7 @@ import 'package:obol/data/app_store.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
+import 'package:obol/ui/motion.dart';
 import 'package:obol/ui/widgets/common.dart';
 import 'package:obol/ui/widgets/obol_mark.dart';
 
@@ -85,7 +86,7 @@ void main() {
       expect(tester.getSize(dock), full);
       await tester.tap(find.bySemanticsLabel('Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('A plan for your pay'), findsOneWidget);
+      expect(find.text('Next payday Sat 28 Nov'), findsOneWidget);
     });
 
     testWidgets('stays whole at the end of a page that bounces', (tester) async {
@@ -134,7 +135,7 @@ void main() {
       expect(name.text.style?.decoration, isNot(TextDecoration.underline));
       await tester.pumpAndSettle();
       expect(splashMark, findsNothing);
-      expect(find.text('KSh 2,350'), findsWidgets);
+      expect(find.text('2,350'), findsWidgets);
     });
 
     testWidgets('a tap skips it', (tester) async {
@@ -162,7 +163,7 @@ void main() {
       await pumpApp(tester, newStore(), splash: true);
       await tester.pump();
       expect(splashMark, findsNothing);
-      expect(find.text('KSh 2,350'), findsWidgets);
+      expect(find.text('2,350'), findsWidgets);
     });
   });
 
@@ -189,6 +190,8 @@ void main() {
     testWidgets('close on a tap outside', (tester) async {
       await pumpApp(tester, newStore());
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rent'));
       await tester.pumpAndSettle();
       expect(find.text('Mark as paid'), findsOneWidget);
@@ -200,10 +203,52 @@ void main() {
     testWidgets('open without a tap, as a screen reader does', (tester) async {
       await pumpApp(tester, newStore());
       await tester.pumpAndSettle();
-      tester.widget<HeroCard>(find.byType(HeroCard).first).onTap!();
+      tester.widget<InkWell>(find.byKey(const ValueKey('safe-to-spend'))).onTap!();
       await tester.pumpAndSettle();
       expect(find.text('How today’s amount is worked out'), findsOneWidget);
     });
+  });
+
+  testWidgets('a tile opens its sheet from itself, not from its panel', (tester) async {
+    await pumpApp(tester, newStore());
+    await tester.pumpAndSettle();
+    final label = find.textContaining('Free until');
+    final source = find.ancestor(of: label, matching: find.byType(TapSource)).first;
+    expect(
+      tester.getSize(source),
+      tester.getSize(find.ancestor(of: label, matching: find.byType(InkWell)).first),
+    );
+  });
+
+  for (final wait in [120, 1000]) {
+    testWidgets('a page can be closed $wait ms after opening', (tester) async {
+      await pumpApp(tester, newStore());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('dock-add')));
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: wait));
+      await tester.binding.handlePopRoute();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Safe to spend today'), findsOneWidget);
+    });
+  }
+
+  testWidgets('saving still shows a tick with reduced motion', (tester) async {
+    reduceMotion(tester);
+    final store = newStore();
+    await pumpApp(tester, store, location: '/entry');
+    await tester.tap(find.bySemanticsLabel('7'));
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('KSh 7'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Safe to spend today'), findsOneWidget);
   });
 
   testWidgets('taps count while a page is still growing', (tester) async {
@@ -229,7 +274,7 @@ void main() {
     );
     expect(shown.amount, inExclusiveRange(1150, 2350));
     await tester.pumpAndSettle();
-    expect(find.text('KSh 1,150'), findsWidgets);
+    expect(find.text('1,150'), findsWidgets);
   });
 
   testWidgets('on iOS a swipe from the left edge goes back', (tester) async {

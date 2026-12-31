@@ -35,6 +35,8 @@ v2/v2.1 history is in `docs/archive/` and git.
 
 ## Next
 
+- [x] ⚑ Redesign (light and dark) and the desktop overview, from the plan in
+  `REDESIGN.md`. Released 2026-12-31.
 - [ ] ⚑ Approve final privacy policy and terms (currently marked DRAFT).
 - [x] ⚑ Android release keystore (kept outside the repo) and
   `android/key.properties`. Release-signed APK installed on the owner's phone.

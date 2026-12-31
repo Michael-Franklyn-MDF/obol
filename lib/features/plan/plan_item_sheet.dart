@@ -7,6 +7,7 @@ import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/fields.dart';
 
 String kindNoun(DueKind kind) => switch (kind) {
@@ -103,9 +104,9 @@ class _PlanItemFormState extends State<_PlanItemForm> {
   String? get _dateError =>
       _submitted && widget.kind == DueKind.oneOff && _date == null ? 'Choose a due date.' : null;
 
-  void _save() {
+  bool _save() {
     setState(() => _submitted = true);
-    if (_nameError != null || _amountError != null || _dateError != null || _startError != null) return;
+    if (_nameError != null || _amountError != null || _dateError != null || _startError != null) return false;
     final store = context.storeRead;
     final id = widget.item?.id ?? newId();
     final name = _name.text.trim();
@@ -125,8 +126,7 @@ class _PlanItemFormState extends State<_PlanItemForm> {
       ),
     };
     store.savePlanItem(item);
-    Navigator.pop(context);
-    showMessage(widget.hostContext, widget.item == null ? '$name added to your plan' : '$name updated');
+    return true;
   }
 
   Future<void> _delete() async {
@@ -235,7 +235,12 @@ class _PlanItemFormState extends State<_PlanItemForm> {
         const SizedBox(height: Space.l),
         TextInput(label: 'Note (optional)', controller: _note, maxLength: 200),
         const SizedBox(height: Space.xl),
-        FilledButton(onPressed: _save, child: Text(widget.item == null ? 'Add to plan' : 'Save changes')),
+        DoneButton(
+          label: widget.item == null ? 'Add to plan' : 'Save changes',
+          doneLabel: widget.item == null ? 'Added to your plan' : 'Changes saved',
+          onSave: _save,
+          onDone: () => Navigator.pop(context),
+        ),
         if (widget.item != null) ...[
           const SizedBox(height: Space.s),
           DangerButton(onPressed: _delete, child: const Text('Delete')),

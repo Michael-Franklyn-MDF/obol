@@ -198,7 +198,9 @@ void main() {
               expect(allowance(s, '2026-03-02').toJson(), jsonEquals(step['result']), reason: reason);
             case 'rollover':
               final rolled = rollover(s, 61000.5, '2026-04-02');
-              expect(rolled.toJson(), jsonEquals(step['state']), reason: reason);
+              // The old app did not keep finished cycles; the rest must match.
+              expect(rolled.finishedCycles, hasLength(1), reason: reason);
+              expect(rolled.toJson()..remove('cycles'), jsonEquals(step['state']), reason: reason);
               expect(allowance(rolled, '2026-04-02').toJson(), jsonEquals(step['result']), reason: reason);
             case 'configure-error':
               expect(

@@ -6,35 +6,85 @@ import '../motion.dart';
 import '../splash_scope.dart';
 import '../theme/tokens.dart';
 
-/// Money in Lora with tabular figures. Shrinks to fit rather than wrapping.
+/// An amount as text, with a smaller, lighter `KSh` before the figures.
+TextSpan moneySpan(double amount, TextStyle style, {String prefix = '', Color? symbolColor}) {
+  final size = style.fontSize ?? 15;
+  return TextSpan(
+    style: style,
+    children: [
+      if (prefix.isNotEmpty) TextSpan(text: prefix),
+      TextSpan(
+        text: 'KSh ',
+        style: TextStyle(
+          color: symbolColor,
+          fontSize: size > 20 ? size * 0.55 : size * 0.87,
+          fontWeight: FontWeight.w400,
+          fontVariations: const [FontVariation.weight(400)],
+          letterSpacing: 0,
+        ),
+      ),
+      TextSpan(text: formatMoney(amount, symbol: false)),
+    ],
+  );
+}
+
+/// Money with tabular figures. Shrinks to fit rather than wrapping.
 class MoneyText extends StatelessWidget {
-  const MoneyText(this.amount, {super.key, this.style, this.color, this.suffix = '', this.fit = true});
+  const MoneyText(
+    this.amount, {
+    super.key,
+    this.style,
+    this.color,
+    this.symbolColor,
+    this.symbol = true,
+    this.alignment = AlignmentDirectional.centerStart,
+  });
 
   final double amount;
   final TextStyle? style;
   final Color? color;
-  final String suffix;
-  final bool fit;
+  final Color? symbolColor;
+
+  /// Whether to lead with `KSh`; leave it out only where a line beside the
+  /// amount says it.
+  final bool symbol;
+  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      '${formatMoney(amount)}$suffix',
-      maxLines: 1,
-      softWrap: false,
-      style: (style ?? Styles.display).copyWith(color: color ?? context.colors.text),
+    final s = (style ?? Styles.display).copyWith(color: color ?? context.colors.text);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: Text.rich(
+        symbol
+            ? moneySpan(amount, s, symbolColor: symbolColor)
+            : TextSpan(text: formatMoney(amount, symbol: false), style: s),
+        maxLines: 1,
+        softWrap: false,
+      ),
     );
-    return fit
-        ? FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: text)
-        : text;
   }
 }
 
 /// A [MoneyText] that counts to its new amount when it changes. On the first
 /// page of a launch it counts up from zero as the splash lands on it.
 class CountingMoney extends StatefulWidget {
-  const CountingMoney(this.amount, {super.key, this.style, this.color});
+  const CountingMoney(
+    this.amount, {
+    super.key,
+    this.style,
+    this.color,
+    this.symbol = true,
+    this.absolute = false,
+    this.alignment = AlignmentDirectional.centerStart,
+  });
   final double amount;
+
+  /// Leaves out the minus sign, for a label that says it in words.
+  final bool absolute;
+  final bool symbol;
+  final AlignmentGeometry alignment;
   final TextStyle? style;
   final Color? color;
 
@@ -97,7 +147,13 @@ class _CountingMoneyState extends State<CountingMoney> with SingleTickerProvider
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => MoneyText(_shown, style: widget.style, color: widget.color),
+    builder: (context, _) => MoneyText(
+      widget.absolute ? _shown.abs() : _shown,
+      style: widget.style,
+      color: widget.color,
+      symbol: widget.symbol,
+      alignment: widget.alignment,
+    ),
   );
 }
 
@@ -112,13 +168,16 @@ class Eyebrow extends StatelessWidget {
 }
 
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.trailing});
+  const SectionHeader(this.title, {super.key, this.trailing, this.inset = false});
+
+  /// Lines the text up with the rows of a flat [ListGroup] under it.
+  final bool inset;
   final String title;
   final String? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: Space.s),
+    padding: EdgeInsets.fromLTRB(inset ? Space.l : 0, 0, inset ? Space.l : 0, inset ? Space.xs : Space.s),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -143,6 +202,15 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
+/// A [TapSource] only for things that open something themselves, so that a
+/// button inside a panel is what the next page grows from, not the panel.
+Widget _maybeSource({
+  required bool tappable,
+  required Color color,
+  required double radius,
+  required Widget child,
+}) => tappable ? TapSource(color: color, radius: radius, child: child) : child;
+
 /// A surface card. [soft] uses the tinted surface without a border.
 class ObolCard extends StatelessWidget {
   const ObolCard({super.key, required this.child, this.soft = false, this.padding, this.onTap});
@@ -155,7 +223,8 @@ class ObolCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(soft ? context.softRadius : context.cardRadius);
-    return TapSource(
+    return _maybeSource(
+      tappable: onTap != null,
       color: soft ? c.surface2 : c.surface,
       radius: soft ? context.softRadius : context.cardRadius,
       child: Material(
@@ -174,15 +243,38 @@ class ObolCard extends StatelessWidget {
   }
 }
 
-/// Rows on one surface with hairlines between them.
+/// Rows on one surface with hairlines between them, or, when [flat],
+/// straight on the page.
 class ListGroup extends StatelessWidget {
-  const ListGroup({super.key, required this.children, this.empty});
+  const ListGroup({super.key, required this.children, this.empty, this.flat = false, this.indent});
+
+  /// Where the hairlines start; by default, level with the rows' text.
+  final double? indent;
+  final bool flat;
   final List<Widget> children;
   final Widget? empty;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    if (flat) {
+      return _OnPage(
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children.isEmpty && empty != null
+                ? [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.s),
+                      child: empty,
+                    ),
+                  ]
+                : children,
+          ),
+        ),
+      );
+    }
     return Material(
       color: c.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.cardRadius - 2)),
@@ -194,7 +286,7 @@ class ListGroup extends StatelessWidget {
                 for (var i = 0; i < children.length; i++) ...[
                   if (i > 0)
                     Divider(
-                      indent: context.isWide ? Space.m + 2 + 42 : Space.l + 40,
+                      indent: indent ?? (context.isWide ? Space.m + 2 + 42 : Space.l + 40),
                       endIndent: 0,
                       color: c.separator,
                     ),
@@ -204,6 +296,17 @@ class ListGroup extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Marks content that sits straight on the page rather than on a card, so
+/// its tiles take the card colour and stand out.
+class _OnPage extends InheritedWidget {
+  const _OnPage({required super.child});
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_OnPage>() != null;
+
+  @override
+  bool updateShouldNotify(_OnPage old) => false;
 }
 
 /// A tappable row: icon tile, title, detail, and an amount or chevron.
@@ -241,14 +344,31 @@ class RowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final wide = context.isWide;
+    // On a phone, large text leaves no room for an amount beside the name.
+    final under = !wide && context.isLargeText;
+    final figure = amount == null
+        ? null
+        : Text.rich(
+            moneySpan(
+              amount!,
+              Styles.bodyStrong.copyWith(
+                color: amountColor ?? (strike ? c.muted : c.text),
+                fontFeatures: const [FontFeature.tabularFigures()],
+                decoration: strike ? TextDecoration.lineThrough : null,
+              ),
+              prefix: amountPrefix,
+              symbolColor: amountColor ?? c.muted,
+            ),
+          );
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
         label: semanticLabel,
         child: TapSource(
-          color: c.surface,
+          color: _OnPage.of(context) ? c.bg : c.surface,
           radius: 0,
           child: InkWell(
+            borderRadius: _OnPage.of(context) ? BorderRadius.circular(context.softRadius) : null,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: wide ? 48 : 60),
@@ -262,7 +382,7 @@ class RowTile extends StatelessWidget {
                       leading!,
                       const SizedBox(width: Space.m),
                     ] else if (icon != null) ...[
-                      IconTile(icon!, size: wide ? 30 : 36),
+                      IconTile(icon!, size: wide ? 32 : 40),
                       const SizedBox(width: Space.m),
                     ],
                     Expanded(
@@ -281,20 +401,11 @@ class RowTile extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(detail!, style: Styles.small.copyWith(color: c.muted)),
                           ],
+                          if (figure != null && under) ...[const SizedBox(height: 2), figure],
                         ],
                       ),
                     ),
-                    if (amount != null) ...[
-                      const SizedBox(width: Space.m),
-                      Text(
-                        '$amountPrefix${formatMoney(amount!)}',
-                        style: Styles.bodyStrong.copyWith(
-                          color: amountColor ?? (strike ? c.muted : c.text),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          decoration: strike ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
-                    ],
+                    if (figure != null && !under) ...[const SizedBox(width: Space.m), figure],
                     if (trailing != null) ...[const SizedBox(width: Space.s), trailing!],
                     if (onTap != null && amount == null && trailing == null)
                       Icon(Icons.chevron_right_rounded, color: c.muted),
@@ -320,10 +431,10 @@ class IconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: context.colors.surface2,
-        borderRadius: BorderRadius.circular(size * 0.25),
+        color: _OnPage.of(context) ? context.colors.surface : context.colors.tint,
+        shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: size * 0.55, color: context.colors.text),
+      child: Icon(icon, size: size * 0.55, color: context.colors.onTint),
     ),
   );
 }
@@ -412,73 +523,82 @@ class PageFrame extends StatelessWidget {
     super.key,
     required this.title,
     this.eyebrow,
+    this.intro,
+    this.panel,
     required this.children,
     this.actions = const [],
     this.showBack = true,
     this.onBack,
-    this.trailing,
     this.bottomPadding = Space.xl,
   });
 
   final String title;
+
+  /// A word above the title, where nothing else says where you are.
   final String? eyebrow;
+
+  /// A sentence or two under the title.
+  final String? intro;
+
+  /// The page's main figure, shown on the blue panel.
+  final Widget? panel;
   final List<Widget> children;
   final List<Widget> actions;
   final bool showBack;
   final VoidCallback? onBack;
-  final Widget? trailing;
 
   /// Space under the last item, such as room for the phone dock.
   final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    final wide = context.isWide;
-    final hPad = wide ? Space.xxl : Space.xl;
+    if (!context.isWide) return _phone(context);
+    const hPad = Space.xxl;
     // Keep the readable column at Space.content once padding is taken off.
-    final maxWidth = Space.content + 2 * (hPad - Space.xl);
+    const maxWidth = Space.content + 2 * (hPad - Space.xl);
     return Scaffold(
       body: SafeArea(
         child: Align(
-          alignment: wide ? AlignmentDirectional.topStart : AlignmentDirectional.topCenter,
+          alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
+            constraints: const BoxConstraints(maxWidth: maxWidth),
             child: Column(
               children: [
                 Expanded(
                   child: ListView(
-                    padding: EdgeInsets.fromLTRB(hPad, wide ? Space.l : Space.s, hPad, bottomPadding),
+                    padding: EdgeInsets.fromLTRB(hPad, Space.l, hPad, bottomPadding),
                     children: [
-                      // On desktop a page reached from the sidebar has nothing
-                      // to go back to, so it shows no Back link.
-                      if (showBack && (!wide || onBack != null || context.canPop()))
+                      // A page reached from the sidebar has nothing to go
+                      // back to, so it shows no Back link.
+                      if (showBack && (onBack != null || context.canPop()))
                         Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: BackLink(onPressed: onBack),
                         )
                       else
-                        SizedBox(height: wide ? Space.s : Space.xl),
-                      // On desktop the toolbar may already name this page.
-                      if (wide && ToolbarTitle.of(context) == title) ...[
-                        if (trailing != null)
-                          Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
                         const SizedBox(height: Space.s),
-                      ] else ...[
-                        const SizedBox(height: Space.s),
+                      const SizedBox(height: Space.s),
+                      // The toolbar may already name this page.
+                      if (ToolbarTitle.of(context) != title) ...[
                         Rise(
                           0,
-                          child: PageTitle(title: title, eyebrow: eyebrow, trailing: trailing),
+                          child: PageTitle(title: title, eyebrow: eyebrow),
                         ),
                         const SizedBox(height: Space.xl - 4),
                       ],
+                      if (intro != null) ...[
+                        Text(intro!, style: Styles.body.copyWith(color: context.colors.muted)),
+                        const SizedBox(height: Space.l),
+                      ],
+                      if (panel != null) ...[HeroCard(child: panel!), const SizedBox(height: Space.xl)],
                       for (final (i, child) in children.indexed) Rise(i + 1, child: child),
                     ],
                   ),
                 ),
-                if (actions.isNotEmpty && wide)
-                  // Desktop: a compact footer, primary action on the right.
+                if (actions.isNotEmpty)
+                  // A compact footer, primary action on the right.
                   Padding(
-                    padding: EdgeInsets.fromLTRB(hPad, Space.m, hPad, Space.l),
+                    padding: const EdgeInsets.fromLTRB(hPad, Space.m, hPad, Space.l),
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: Wrap(
@@ -489,19 +609,6 @@ class PageFrame extends StatelessWidget {
                         children: actions.reversed.toList(),
                       ),
                     ),
-                  )
-                else if (actions.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.xl, Space.s, Space.xl, Space.l),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < actions.length; i++) ...[
-                          if (i > 0) const SizedBox(height: Space.s),
-                          actions[i],
-                        ],
-                      ],
-                    ),
                   ),
               ],
             ),
@@ -510,29 +617,132 @@ class PageFrame extends StatelessWidget {
       ),
     );
   }
+
+  Widget _phone(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Space.content),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(Space.s, Space.xs, Space.s, bottomPadding),
+                  children: [
+                    Rise(0, child: _phonePanel(context)),
+                    const SizedBox(height: Space.xl),
+                    for (final (i, child) in children.indexed)
+                      Rise(
+                        i + 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: Space.s),
+                          child: child,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.l, Space.s, Space.l, Space.l),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: Space.s),
+                        actions[i],
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Back, the title, and what the page has to say first.
+  Widget _phonePanel(BuildContext context) {
+    final c = context.colors;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!showBack && eyebrow != null)
+          Text(eyebrow!.toUpperCase(), style: Styles.eyebrow.copyWith(color: c.heroMuted)),
+        Semantics(
+          header: true,
+          child: Text(title, style: Styles.title.copyWith(color: c.onHero)),
+        ),
+      ],
+    );
+    final back = showBack ? PanelBack(onPressed: onBack) : null;
+    const inset = EdgeInsets.symmetric(horizontal: Space.s);
+    return HeroPanel(
+      glow: false,
+      padding: const EdgeInsets.all(Space.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Very large titles need the full width.
+          if (back != null && context.isLargeText) ...[
+            Align(alignment: AlignmentDirectional.centerStart, child: back),
+            const SizedBox(height: Space.s),
+            heading,
+          ] else if (back != null)
+            Row(
+              children: [
+                back,
+                const SizedBox(width: Space.m),
+                Expanded(child: heading),
+              ],
+            )
+          else
+            Padding(
+              padding: inset + const EdgeInsets.only(top: Space.s),
+              child: heading,
+            ),
+          if (intro != null)
+            Padding(
+              padding: inset + const EdgeInsets.only(top: Space.m, bottom: Space.s),
+              child: Text(intro!, style: Styles.body.copyWith(color: c.heroMuted)),
+            ),
+          if (panel != null) ...[const SizedBox(height: Space.l), panel!],
+        ],
+      ),
+    );
+  }
 }
 
 class PageTitle extends StatelessWidget {
-  const PageTitle({super.key, required this.title, this.eyebrow, this.trailing});
+  const PageTitle({super.key, required this.title, this.eyebrow});
   final String title;
   final String? eyebrow;
-  final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.center,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: Space.xs)],
-            Semantics(header: true, child: Text(title, style: Styles.title)),
-          ],
-        ),
-      ),
-      ?trailing,
+      if (eyebrow != null) ...[Eyebrow(eyebrow!), const SizedBox(height: Space.xs)],
+      Semantics(header: true, child: Text(title, style: Styles.title)),
     ],
+  );
+}
+
+/// Back to the page before, or Home when there is none.
+void _goBack(BuildContext context) => context.canPop() ? context.pop() : context.go('/home');
+
+/// Back, as a round button on a blue panel.
+class PanelBack extends StatelessWidget {
+  const PanelBack({super.key, this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => HeroIconButton(
+    icon: Icons.arrow_back_rounded,
+    tooltip: 'Back',
+    onPressed: onPressed ?? () => _goBack(context),
   );
 }
 
@@ -544,7 +754,7 @@ class BackLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(padding: const EdgeInsets.only(left: 4, right: 12)),
-    onPressed: onPressed ?? () => context.canPop() ? context.pop() : context.go('/home'),
+    onPressed: onPressed ?? () => _goBack(context),
     icon: const Icon(Icons.arrow_back_rounded, size: 20),
     label: Text(label, style: Styles.bodyStrong),
   );
@@ -559,28 +769,33 @@ class ValueLine extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: Space.s),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: (strong ? Styles.bodyStrong : Styles.body).copyWith(
-              color: strong ? context.colors.text : context.colors.muted,
+  Widget build(BuildContext context) {
+    final name = Text(
+      label,
+      style: (strong ? Styles.bodyStrong : Styles.body).copyWith(
+        color: strong ? context.colors.text : context.colors.muted,
+      ),
+    );
+    final amount = Text(
+      formatMoney(value),
+      style: Styles.bodyStrong.copyWith(
+        color: color ?? context.colors.text,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.s),
+      // Large text puts the amount on its own line when both don't fit.
+      child: context.isLargeText
+          ? Wrap(alignment: WrapAlignment.spaceBetween, spacing: Space.m, children: [name, amount])
+          : Row(
+              children: [
+                Expanded(child: name),
+                amount,
+              ],
             ),
-          ),
-        ),
-        Text(
-          formatMoney(value),
-          style: Styles.bodyStrong.copyWith(
-            color: color ?? context.colors.text,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class DangerButton extends StatelessWidget {
@@ -852,26 +1067,192 @@ class PopButton extends StatelessWidget {
   }
 }
 
-/// A navy card that carries the headline number on Home and Plan.
+/// The blue panel behind a screen's headline: deep at the top, lighter
+/// towards the bottom. With [glow] its lower edge is bright; only put tiles
+/// there, as plain text would not stand out enough.
+class HeroPanel extends StatelessWidget {
+  const HeroPanel({
+    super.key,
+    required this.child,
+    this.glow = true,
+    this.shadow = true,
+    this.padding,
+    this.radius,
+    this.onTap,
+  });
+  final Widget child;
+  final bool glow;
+
+  /// The soft light around a main panel in the dark theme.
+  final bool shadow;
+  final EdgeInsetsGeometry? padding;
+
+  /// Corners other than the usual ones for the window's width.
+  final double? radius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final corner = this.radius ?? (context.isWide ? Radii.desktopHero : Radii.hero);
+    final radius = BorderRadius.circular(corner);
+    return _maybeSource(
+      tappable: onTap != null,
+      color: c.hero,
+      radius: corner,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: shadow
+              ? [BoxShadow(color: c.heroShadow, blurRadius: 60, offset: const Offset(0, 20))]
+              : null,
+        ),
+        child: Material(
+          color: c.hero,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(gradient: _gradient(c)),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding ?? const EdgeInsets.all(22), child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Gradient _gradient(ObolColors c) => RadialGradient(
+    center: const Alignment(0, 1.16),
+    radius: 1,
+    colors: [glow ? c.heroGlow : c.heroMid, c.heroMid, c.hero, c.heroTop],
+    stops: const [0, 0.38, 0.72, 1],
+    transform: const _Oval(1.2, 0.66),
+  );
+}
+
+/// Stretches a radial gradient to fractions of the box it fills.
+class _Oval extends GradientTransform {
+  const _Oval(this.x, this.y);
+  final double x;
+  final double y;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final centre = Offset(bounds.center.dx, bounds.top + bounds.height * 1.08);
+    final sx = bounds.width * x / bounds.shortestSide;
+    final sy = bounds.height * y / bounds.shortestSide;
+    return Matrix4.identity()
+      ..translateByDouble(centre.dx, centre.dy, 0, 1)
+      ..scaleByDouble(sx, sy, 1, 1)
+      ..translateByDouble(-centre.dx, -centre.dy, 0, 1);
+  }
+}
+
+/// A smaller blue card for one headline, safe for text all over.
 class HeroCard extends StatelessWidget {
   const HeroCard({super.key, required this.child, this.onTap});
   final Widget child;
   final VoidCallback? onTap;
 
   @override
+  Widget build(BuildContext context) => HeroPanel(glow: false, shadow: false, onTap: onTap, child: child);
+}
+
+/// A pill button on a blue panel. [selected] fills it white; [dark] suits
+/// the bright lower edge.
+class HeroPill extends StatelessWidget {
+  const HeroPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.selected,
+    this.dark = false,
+    this.semanticLabel,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  /// Null for a plain button; otherwise one of a set of choices.
+  final bool? selected;
+  final bool dark;
+  final String? semanticLabel;
+
+  @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(context.isWide ? Radii.desktopHero : Radii.hero);
-    return TapSource(
-      color: context.colors.hero,
-      radius: context.isWide ? Radii.desktopHero : Radii.hero,
-      child: Material(
-        color: context.colors.hero,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: const EdgeInsets.all(22), child: child),
+    final c = context.colors;
+    final on = selected ?? false;
+    final fg = on ? c.heroTop : c.onHero;
+    final bg = on ? c.onHero : (dark ? c.heroTile : c.heroPill);
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: semanticLabel ?? label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: TapSource(
+        color: on ? c.onHero : c.hero,
+        radius: 24,
+        child: Material(
+          color: bg,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[Icon(icon, size: 19, color: fg), const SizedBox(width: Space.s)],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Styles.label.copyWith(fontSize: 14, color: fg),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// A round icon button on a blue panel.
+class HeroIconButton extends StatelessWidget {
+  const HeroIconButton({super.key, required this.icon, required this.tooltip, required this.onPressed});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TapSource(
+      color: c.hero,
+      radius: 24,
+      child: IconButton(
+        tooltip: tooltip,
+        style: IconButton.styleFrom(
+          backgroundColor: c.heroPill,
+          foregroundColor: c.onHero,
+          fixedSize: const Size(48, 48),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 21),
       ),
     );
   }
@@ -902,62 +1283,70 @@ class HeroLabel extends StatelessWidget {
   }
 }
 
-/// A tile inside a hero card: a muted label over a strong value.
+/// A dark tile on a blue panel: a label over an [amount] or a [value] in
+/// words, with an optional note.
 class HeroTile extends StatelessWidget {
-  const HeroTile({super.key, required this.label, required this.value, this.valueColor});
+  const HeroTile({
+    super.key,
+    required this.label,
+    this.amount,
+    this.value,
+    this.note,
+    this.color,
+    this.radius,
+    this.onTap,
+  }) : assert((amount == null) != (value == null));
   final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: Space.m),
-      decoration: BoxDecoration(color: c.heroTile, borderRadius: BorderRadius.circular(14)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
-          const SizedBox(height: 2),
-          Text(value, style: Styles.bodyStrong.copyWith(color: valueColor ?? c.onHero)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A white tile with a small label and a Lora amount.
-class StatCard extends StatelessWidget {
-  const StatCard({super.key, required this.label, required this.amount, this.color, this.onTap});
-  final String label;
-  final double amount;
+  final double? amount;
+  final String? value;
+  final String? note;
   final Color? color;
+
+  /// Corners other than the usual ones for the window's width.
+  final double? radius;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return TapSource(
-      color: c.surface,
-      radius: context.isWide ? Radii.desktopCard : 18,
-      child: Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.l),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: Styles.small.copyWith(color: c.muted)),
-                const SizedBox(height: Space.xs),
-                MoneyText(amount, style: lora(22), color: color),
-              ],
+    final corner = this.radius ?? (context.isWide ? Radii.desktopSoft : 26.0);
+    final radius = BorderRadius.circular(corner);
+    return MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        child: _maybeSource(
+          tappable: onTap != null,
+          color: Color.alphaBlend(c.heroTile, c.heroMid),
+          radius: corner,
+          child: Material(
+            color: c.heroTile,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Styles.small.copyWith(color: c.heroMuted)),
+                    const SizedBox(height: Space.xs),
+                    if (value != null)
+                      Text(value!, style: Styles.bodyStrong.copyWith(color: color ?? c.onHero))
+                    else
+                      MoneyText(
+                        amount!,
+                        style: money(20, weight: FontWeight.w500),
+                        color: color ?? c.onHero,
+                        symbolColor: color ?? c.heroMuted,
+                      ),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(note!, style: Styles.small.copyWith(color: c.heroMuted)),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -982,7 +1371,10 @@ class DateBadge extends StatelessWidget {
         width: 42,
         constraints: const BoxConstraints(minHeight: 46),
         padding: const EdgeInsets.symmetric(vertical: Space.xs),
-        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: _OnPage.of(context) ? c.surface : c.surface2,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -1002,4 +1394,141 @@ class DateBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Two or more [HeroTile]s side by side, or stacked for very large text.
+class HeroTiles extends StatelessWidget {
+  const HeroTiles({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.isLargeText) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.s, children: children);
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s,
+        children: [for (final child in children) Expanded(child: child)],
+      ),
+    );
+  }
+}
+
+/// The two halves of a wide page, one above the other when the text is too
+/// large for the window.
+class TwoColumns extends StatelessWidget {
+  const TwoColumns({
+    super.key,
+    required this.left,
+    required this.right,
+    this.leftFlex = 1,
+    this.rightFlex = 1,
+  });
+  final Widget left;
+  final Widget right;
+  final int leftFlex;
+  final int rightFlex;
+
+  @override
+  Widget build(BuildContext context) => context.fitsColumns
+      ? Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: leftFlex, child: left),
+            const SizedBox(width: 40),
+            Expanded(flex: rightFlex, child: right),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            left,
+            const SizedBox(height: Space.xxl),
+            right,
+          ],
+        );
+}
+
+/// Small print under a control or a group, level with the text inside it.
+class Note extends StatelessWidget {
+  const Note(this.text, {super.key, this.color});
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: context.isWide ? 0 : Space.l),
+    child: Text(text, style: Styles.small.copyWith(color: color ?? context.colors.muted)),
+  );
+}
+
+/// One choice out of a few, side by side on a track. Full width on phones,
+/// as wide as its words on desktop, stacked for very large text.
+class Segments<T> extends StatelessWidget {
+  const Segments({super.key, required this.options, required this.value, required this.onChanged});
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final wide = context.isWide;
+    final stacked = wide ? !context.fitsColumns : context.isLargeText;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    BorderRadius corners(double outer) => BorderRadius.circular(stacked ? Radii.soft : outer);
+    final chosen = corners(wide ? Radii.desktopControl - 2 : Radii.pill);
+
+    Widget segment(T v, String label) {
+      final on = v == value;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: on,
+        inMutuallyExclusiveGroup: true,
+        label: label,
+        onTap: () => onChanged(v),
+        excludeSemantics: true,
+        child: Material(
+          color: on ? (dark ? c.active : c.surface) : Colors.transparent,
+          borderRadius: chosen,
+          child: InkWell(
+            borderRadius: chosen,
+            onTap: () => onChanged(v),
+            child: Container(
+              constraints: BoxConstraints(minHeight: wide ? 28 : 48),
+              padding: EdgeInsets.symmetric(horizontal: wide ? Space.l : Space.s),
+              alignment: wide ? null : Alignment.center,
+              child: wide ? Center(widthFactor: 1, child: _label(label, on, c)) : _label(label, on, c),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: dark ? c.surface : c.surface2,
+      borderRadius: corners(wide ? Radii.desktopControl : Radii.pill),
+      child: Padding(
+        padding: EdgeInsets.all(wide ? 2 : Space.xs),
+        child: Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (v, label) in options)
+              if (wide || stacked) segment(v, label) else Expanded(child: segment(v, label)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String text, bool on, ObolColors c) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: Styles.label.copyWith(color: on ? c.text : c.muted),
+  );
 }

@@ -23,7 +23,7 @@ Future<bool> importBackupFlow(BuildContext context) async {
   final store = context.storeRead;
   final String? text;
   try {
-    text = await pickTextFile();
+    text = (await pickTextFile())?.text;
   } catch (e) {
     if (context.mounted) showMessage(context, 'The file could not be opened: $e');
     return false;
@@ -59,17 +59,13 @@ class DataScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return PageFrame(
       title: 'Your data',
       eyebrow: 'Settings',
-      children: [
-        Text(
+      intro:
           'Your plan is stored only on this device. Nothing is sent anywhere. Export a backup now and then, '
           'and before changing phones.',
-          style: Styles.body.copyWith(color: c.muted),
-        ),
-        const SizedBox(height: Space.xl),
+      children: [
         ListGroup(
           children: [
             Builder(
@@ -89,7 +85,8 @@ class DataScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.xxl),
-        SectionHeader('Start over'),
+        const SectionHeader('Start over', inset: true),
+        const SizedBox(height: Space.xs),
         ListGroup(
           children: [
             RowTile(

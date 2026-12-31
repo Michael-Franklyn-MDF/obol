@@ -78,18 +78,26 @@ tests).
 - **Settings**: your name, pay cycle, categories (deleting one moves its
   entries to Other), appearance (system, light, dark), your data (export,
   import, clear all), help, privacy, terms.
-- Saving, deleting and paying show a snackbar with **Undo**. Destructive
+- Saving turns the button into a tick, then closes the screen. Deleting and
+  starting a new cycle show a snackbar with **Undo**. Destructive
   actions that can't be undone ask first.
 - If stored data can't be read, a recovery screen offers to export it and
   never overwrites it.
 
 ## 6. Design
 
-Obol navy on cool grey, white surfaces; Lora for money, Inter for
-everything else. One accent; red only for overspending, overdue bills and
+A deep blue panel carries each headline, on cool grey (light) or near-black
+(dark); Geist throughout. Citron marks the Add button; red only for overspending, overdue bills and
 destructive actions. Every text colour meets WCAG AA in both themes. Phones
-get a floating dock with a separate Add button; tablets and desktops get a
-navigation rail and two-column layouts.
+get a floating dock with a separate Add button; wide windows get a sidebar
+and two columns, or one column when large text needs the room.
+
+In a browser, a wide window can also open the desktop overview: five pages
+to look at, each led by one sentence, fed by a backup file from the phone.
+It plans "what if" without changing anything, and automatic sync is left out.
+
+At 200% text nothing is cut off, everything that can be tapped has a name
+for screen readers, and charts can be read day by day without a mouse.
 
 The logo is a coin in six equal pieces with today's piece lifted out: six
 obols made a drachma. The app opens by dealing the pieces, then the navy
@@ -100,7 +108,7 @@ of it follows the system's reduced motion setting.
 ## 7. Data
 
 - Stored as one JSON document (schema v4) under `salary-planner-v1`; the
-  pay cycle is under `obol`. Backups use the same format and import into
+  pay cycle is under `obol`, and finished ones under `cycles`. Backups use the same format and import into
   either app.
 - Schemas v1–v4 are migrated on load or import; newer schemas are refused
   with a message rather than guessed at.

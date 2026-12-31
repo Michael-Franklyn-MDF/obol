@@ -412,6 +412,53 @@ final class PayCycle {
   };
 }
 
+/// What a finished pay cycle came to. [moneyIn] is always
+/// [billsPaid] + [billsCarried] + [spent] + [left].
+final class FinishedCycle {
+  const FinishedCycle({
+    required this.start,
+    required this.end,
+    required this.moneyIn,
+    required this.billsPaid,
+    required this.billsCarried,
+    required this.spent,
+    required this.left,
+    required this.reserveBills,
+  });
+
+  final String start;
+
+  /// The day the next cycle started; not part of this one.
+  final String end;
+
+  /// The opening balance, with what was left from the cycle before, plus the
+  /// income received and any corrections to the balance.
+  final double moneyIn;
+  final double billsPaid;
+
+  /// Unpaid bills that moved into the next cycle with their money.
+  final double billsCarried;
+  final double spent;
+
+  /// Below zero when the cycle ended short.
+  final double left;
+
+  /// When false, bills were kept out of the balance, so both bill figures are
+  /// zero here.
+  final bool reserveBills;
+
+  Map<String, Object?> toJson() => {
+    'start': start,
+    'end': end,
+    'moneyIn': moneyIn,
+    'billsPaid': billsPaid,
+    'billsCarried': billsCarried,
+    'spent': spent,
+    'left': left,
+    'reserveBills': reserveBills,
+  };
+}
+
 const int currentSchemaVersion = 4;
 const Id otherCategoryId = 'cat-other';
 
@@ -434,6 +481,7 @@ final class AppState {
     this.categories = defaultCategories,
     this.paidOccurrences = const [],
     this.cycle,
+    this.finishedCycles = const [],
   });
 
   static const empty = AppState();
@@ -446,6 +494,9 @@ final class AppState {
   final List<Category> categories;
   final List<PaidOccurrence> paidOccurrences;
   final PayCycle? cycle;
+
+  /// Finished pay cycles, oldest first.
+  final List<FinishedCycle> finishedCycles;
 
   int get schemaVersion => currentSchemaVersion;
 
@@ -466,6 +517,7 @@ final class AppState {
     List<Category>? categories,
     List<PaidOccurrence>? paidOccurrences,
     PayCycle? Function()? cycle,
+    List<FinishedCycle>? finishedCycles,
   }) => AppState(
     income: income ?? this.income,
     recurring: recurring ?? this.recurring,
@@ -475,6 +527,7 @@ final class AppState {
     categories: categories ?? this.categories,
     paidOccurrences: paidOccurrences ?? this.paidOccurrences,
     cycle: cycle != null ? cycle() : this.cycle,
+    finishedCycles: finishedCycles ?? this.finishedCycles,
   );
 
   Category categoryFor(Id id) => categories.firstWhere(
@@ -482,7 +535,8 @@ final class AppState {
     orElse: () => categories.firstWhere((c) => c.id == otherCategoryId, orElse: () => defaultCategories.last),
   );
 
-  /// Same keys and value shapes as the web app's `AppState`.
+  /// Same keys and value shapes as the web app's `AppState`, plus `cycles`,
+  /// which older versions ignore.
   Map<String, Object?> toJson() => {
     'schemaVersion': schemaVersion,
     'income': income,
@@ -493,5 +547,6 @@ final class AppState {
     'dailySpend': [for (final x in dailySpend) x.toJson()],
     'categories': [for (final x in categories) x.toJson()],
     'paidOccurrences': [for (final x in paidOccurrences) x.toJson()],
+    if (finishedCycles.isNotEmpty) 'cycles': [for (final x in finishedCycles) x.toJson()],
   };
 }

@@ -15,16 +15,27 @@ What the suite covers:
   `test/fixtures/parity/`.
 - `test/domain/cycle_test.dart`: pay-cycle rules (reserving, paying,
   undoing, rollover, editing without restarting).
+- `test/domain/insights_test.dart`: the desktop overview's sums and
+  sentences, against the mockup's sample money and awkward days.
 - `test/data/storage_test.dart`: empty storage; stored v1 data migrates
   (every schema is covered by the parity fixtures); the pre-migration backup
   is written once; corrupt or too-new data fails without writing; saves,
   failed saves and retry; Undo; categories; paying bills inside and outside
   the cycle; backup round trip and invalid files; theme stored apart.
-- `test/widgets/flows_test.dart`: welcome, onboarding, add expense with
-  Undo, keypad sums, drafts, marking a bill paid, calendar, plan add and
+- `test/widgets/flows_test.dart`: welcome, onboarding, add expense and
+  its tick, reading, deleting and editing one, keypad sums, drafts, marking a
+  bill paid, calendar, plan add and
   validation, theme, payday rollover, the save-failure banner, the wide
-  layout, the expense screen on a 360×640 phone, and no overflow at 200%
-  text on every main screen.
+  layout, the expense screen on a 360×640 phone, names for screen readers,
+  and no overflow at 200% text on every screen and sheet, on a small phone
+  and in wide windows.
+- `test/data/desktop_store_test.dart` and `test/widgets/desktop_test.dart`:
+  opening, replacing and removing a phone backup on a computer, bad files,
+  full storage, its date, moving between the overview and the app, the menu,
+  chart labels and hover details, reading a chart from the keyboard or a
+  screen reader, trying out a what if, picking a category, the daily grid, few
+  and many pay cycles, and every page at 840 to 1920 px and 200% text.
+- `test/widgets/chart_axis_test.dart`: round axis steps and short labels.
 - `test/widgets/motion_test.dart`: the dock shrinking and returning, the
   opening animation (landing, skipping, reduced motion), sheets opening and
   closing, taps while a page is still growing, and the iOS back swipe.
@@ -53,7 +64,7 @@ FLUTTER_ROOT=$(dirname $(dirname $(which flutter))) \
 4. **Upgrade path**: with the old app installed (or its `sw.js` registered),
    deploy the new build and open the site once. It switches to Obol without
    a blank screen, and only the `obol-v3` cache remains.
-5. Resize narrow and wide: dock on phones, navigation rail from 840 px.
+5. Resize narrow and wide: dock on phones, sidebar from 840 px.
 
 ### Phone (installed web app, Android build, iOS)
 

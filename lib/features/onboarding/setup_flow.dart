@@ -109,6 +109,7 @@ class _SetupFlowState extends State<SetupFlow> {
         progress: (_step + 1, _steps),
         onBack: _back,
         panel: _panel(),
+        hero: _step == _steps - 1 ? _number(today) : null,
         primary: PopButton(
           height: 54,
           onPressed: _next,
@@ -126,7 +127,7 @@ class _SetupFlowState extends State<SetupFlow> {
       children: [
         Text(
           'Set up in about a minute.',
-          style: lora(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
+          style: money(34, letterSpacing: -0.8).copyWith(color: c.onHero, height: 1.2),
         ),
         const SizedBox(height: 40),
         StepList(
@@ -148,7 +149,6 @@ class _SetupFlowState extends State<SetupFlow> {
   }
 
   List<Widget> _paydayStep(String today) {
-    final c = context.colors;
     return [
       DateField(
         label: 'Next payday',
@@ -160,14 +160,15 @@ class _SetupFlowState extends State<SetupFlow> {
         onChanged: (v) => setState(() => _payday = v),
       ),
       const SizedBox(height: Space.xl),
-      Text('How often are you paid?', style: Styles.label),
-      const SizedBox(height: Space.s),
-      ChoiceList<Frequency>(
-        value: _frequency,
-        options: [for (final f in Frequency.values) (f, f.label, null)],
-        onChanged: (f) => setState(() => _frequency = f),
+      FieldLabel(
+        'How often are you paid?',
+        child: ChoiceList<Frequency>(
+          value: _frequency,
+          options: [for (final f in Frequency.values) (f, f.label, null)],
+          onChanged: (f) => setState(() => _frequency = f),
+        ),
       ),
-      const SizedBox(height: Space.l),
+      const SizedBox(height: Space.xl),
       MoneyField(
         label: 'Usual take-home pay',
         controller: _expected,
@@ -184,12 +185,11 @@ class _SetupFlowState extends State<SetupFlow> {
         hint: 'For the greeting on Home',
       ),
       const SizedBox(height: Space.s),
-      Text('Everything here can be changed later in Settings.', style: Styles.small.copyWith(color: c.muted)),
+      const Note('Everything here can be changed later in Settings.'),
     ];
   }
 
   List<Widget> _balanceStep() {
-    final c = context.colors;
     return [
       MoneyField(
         label: 'Money you have until payday',
@@ -200,21 +200,13 @@ class _SetupFlowState extends State<SetupFlow> {
         onChanged: (_) => setState(() {}),
       ),
       const SizedBox(height: Space.xl),
-      Material(
-        color: c.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.softRadius),
-          side: BorderSide(color: c.separator),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          value: _reserve,
-          onChanged: (v) => setState(() => _reserve = v),
-          title: Text('Bills come out of this money', style: Styles.bodyStrong),
-          subtitle: Text(
-            _reserve ? 'Bills due before payday are set aside first, then the rest is spread over the days.' : 'Turn this off if you’ve already moved bill money elsewhere. Bills are still listed, but not set aside.',
-          ),
-        ),
+      SwitchCard(
+        title: 'Bills come out of this money',
+        detail: _reserve
+            ? 'Bills due before payday are set aside first, then the rest is spread over the days.'
+            : 'Turn this off if you’ve already moved bill money elsewhere. Bills are still listed, but not set aside.',
+        value: _reserve,
+        onChanged: (v) => setState(() => _reserve = v),
       ),
     ];
   }
@@ -222,19 +214,18 @@ class _SetupFlowState extends State<SetupFlow> {
   List<Widget> _billsStep(String today) {
     final store = context.store;
     final state = store.state;
-    final c = context.colors;
     final setup = _setup;
     final preview = setup == null ? null : allowance(configureCycle(state, setup, today), today);
     final items = <PlanItem>[...state.recurring, ...state.debts, ...state.oneOffs];
     return [
-      Text(
+      const Note(
         'Add anything that has to be paid before your next payday, like rent, internet, school fees or loan repayments.',
-        style: Styles.body.copyWith(color: c.muted),
       ),
       const SizedBox(height: Space.l),
       if (preview != null && preview.bills.isNotEmpty) ...[
         SectionHeader(
           'Due before payday',
+          inset: true,
           trailing: formatMoney(preview.bills.fold(0.0, (n, b) => n + b.amount)),
         ),
         ListGroup(
@@ -251,7 +242,7 @@ class _SetupFlowState extends State<SetupFlow> {
         const SizedBox(height: Space.xl),
       ],
       if (items.isNotEmpty) ...[
-        SectionHeader('Your plan', trailing: plural(items.length, 'item')),
+        SectionHeader('Your plan', inset: true, trailing: plural(items.length, 'item')),
         ListGroup(
           children: [
             for (final item in items)
@@ -288,53 +279,50 @@ class _SetupFlowState extends State<SetupFlow> {
         ],
       ),
       const SizedBox(height: Space.l),
-      Text('No bills? That’s fine, just continue.', style: Styles.small.copyWith(color: c.muted)),
+      const Note('No bills? That’s fine, just continue.'),
     ];
+  }
+
+  Allowance _preview(String today) => allowance(configureCycle(context.store.state, _setup!, today), today);
+
+  /// The first number, on the panel.
+  Widget _number(String today) {
+    final c = context.colors;
+    final a = _preview(today);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HeroLabel('Safe to spend today'),
+        const SizedBox(height: Space.s),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            formatMoney(a.safe),
+            style: Styles.display.copyWith(color: a.safe < 0 ? c.heroDanger : c.onHero),
+          ),
+        ),
+        const SizedBox(height: Space.xs),
+        Text(
+          '${plural(a.days, 'day')} until payday on ${formatLongDate(_payday!)}',
+          style: Styles.small.copyWith(color: c.heroMuted),
+        ),
+      ],
+    );
   }
 
   List<Widget> _previewStep(String today) {
     final c = context.colors;
-    final setup = _setup!;
-    final a = allowance(configureCycle(context.store.state, setup, today), today);
+    final a = _preview(today);
     return [
-      HeroCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const HeroLabel('Safe to spend today'),
-            const SizedBox(height: Space.s),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                formatMoney(a.safe),
-                style: Styles.hero.copyWith(color: a.safe < 0 ? c.heroDanger : c.onHero),
-              ),
-            ),
-            const SizedBox(height: Space.xs),
-            Text(
-              '${plural(a.days, 'day')} until payday on ${formatLongDate(setup.nextPayday)}',
-              style: Styles.small.copyWith(color: c.heroMuted),
-            ),
-            const SizedBox(height: Space.m),
-            ProgressBar(value: a.safe > 0 ? 1 : 0, color: c.pop, track: c.heroTrack, height: 8),
-          ],
-        ),
-      ),
-      const SizedBox(height: Space.m),
-      Container(
-        padding: const EdgeInsets.fromLTRB(Space.l, Space.m, Space.l, Space.s),
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: BorderRadius.circular(context.isWide ? Radii.desktopCard : 18),
-        ),
+      ObolCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('How it’s worked out', style: Styles.label.copyWith(color: c.muted)),
             const SizedBox(height: Space.xs),
             ValueLine('Money until payday', a.balance),
-            ValueLine(setup.reserveBills ? '− Bills set aside' : '− Bills (not set aside)', a.reserved),
+            ValueLine(_reserve ? '− Bills set aside' : '− Bills (not set aside)', a.reserved),
             Divider(color: c.separator),
             ValueLine('= Free until payday', a.free, strong: true),
             ValueLine('÷ ${plural(a.days, 'day')}', a.daily, strong: true),
@@ -343,15 +331,12 @@ class _SetupFlowState extends State<SetupFlow> {
       ),
       const SizedBox(height: Space.l),
       if (a.free < 0)
-        Text(
+        Note(
           'Your bills are more than the money you have until payday. You can still start, and the amount will show what to catch up on.',
-          style: Styles.small.copyWith(color: c.danger),
+          color: c.danger,
         )
       else
-        Text(
-          'Each day you spend less than this, the difference rolls into the days ahead.',
-          style: Styles.small.copyWith(color: c.muted),
-        ),
+        const Note('Each day you spend less than this, the difference rolls into the days ahead.'),
     ];
   }
 }

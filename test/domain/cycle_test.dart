@@ -105,6 +105,68 @@ void main() {
     expect(migrateState(n.toJson()).toJson(), jsonEquals(n.toJson()));
   });
 
+  group('finished cycles', () {
+    void addsUp(FinishedCycle c) =>
+        expect(c.billsPaid + c.billsCarried + c.spent + c.left, closeTo(c.moneyIn, 0.001));
+
+    DailySpend spend(String id, double amount, String date) =>
+        DailySpend(id: id, amount: amount, category: 'cat-food', date: date);
+
+    test('payday keeps what the cycle came to', () {
+      var s = withSpend(fixture(), spend('a', 1300, '2026-11-12'));
+      s = payBill(s, allowance(s, '2026-11-12').bills.first, '2026-11-20');
+      s = s.copyWith(
+        cycle: () => s.cycle!.copyWith(
+          received: const [ReceivedIncome(id: 'gift', amount: 2000, date: '2026-11-15')],
+        ),
+      );
+      final next = rollover(s, 60000, '2026-11-28');
+      final c = next.finishedCycles.single;
+      expect((c.start, c.end), ('2026-11-10', '2026-11-28'));
+      expect((c.moneyIn, c.billsPaid, c.billsCarried, c.spent, c.left), (89300, 45000, 0, 1300, 43000));
+      addsUp(c);
+      expect(allowance(next, '2026-11-28').balance, c.left + 60000);
+      expect(migrateState(next.toJson()).toJson(), jsonEquals(next.toJson()));
+    });
+
+    test('unpaid bills are carried, not left over, and each cycle is added in order', () {
+      final first = rollover(fixture(), 60000, '2026-11-28');
+      final second = rollover(
+        withSpend(first, spend('b', 500, '2026-12-01')),
+        60000,
+        '2026-12-30', // Two days late: the cycle runs until payday is confirmed.
+      );
+      final [one, two] = second.finishedCycles;
+      expect((one.billsCarried, one.left), (45000, 42300));
+      expect((two.start, two.end), ('2026-11-28', '2026-12-30'));
+      expect((two.moneyIn, two.billsCarried, two.spent, two.left), (147300, 90000, 500, 56800));
+      addsUp(one);
+      addsUp(two);
+    });
+
+    test('a cycle that ends short, with bills kept out of the balance', () {
+      final base = fixture();
+      var s = base.copyWith(cycle: () => base.cycle!.copyWith(reserveBills: false, openingBalance: 1000));
+      s = payBill(s, allowance(s, '2026-11-20').bills.first, '2026-11-20');
+      final c = finishCycle(withSpend(s, spend('a', 1500, '2026-11-21')), '2026-11-28')!;
+      expect((c.moneyIn, c.billsPaid, c.billsCarried, c.spent, c.left), (1000, 0, 0, 1500, -500));
+      expect(c.reserveBills, isFalse);
+      addsUp(c);
+    });
+
+    test('changing older expenses corrects the money in, not the spending', () {
+      final started = rollover(withSpend(fixture(), spend('old', 800, '2026-11-12')), 60000, '2026-11-28');
+      final c = finishCycle(started.copyWith(dailySpend: const []), '2026-12-28')!;
+      expect((c.moneyIn, c.spent), (147300, 0));
+      addsUp(c);
+    });
+
+    test('nothing to finish without a cycle or on its first day', () {
+      expect(finishCycle(const AppState(), '2026-11-10'), isNull);
+      expect(finishCycle(fixture(), '2026-11-10'), isNull);
+    });
+  });
+
   test('deleting or editing a spend from before the cycle adjusts the balance', () {
     final s = withSpend(
       fixture(),

@@ -180,7 +180,7 @@ class _Lockup extends StatelessWidget {
                   0.5,
                   Text(
                     'Obol',
-                    style: inter(
+                    style: geist(
                       38,
                       FontWeight.w600,
                       height: 1.1,

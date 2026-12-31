@@ -8,6 +8,7 @@ import '../../domain/models.dart';
 import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
+import '../../ui/widgets/done_button.dart';
 import '../../ui/widgets/fields.dart';
 
 /// Edit payday, frequency, usual pay, today's balance and bill reserving
@@ -37,12 +38,12 @@ class _CycleScreenState extends State<CycleScreen> {
     super.dispose();
   }
 
-  void _save() {
+  bool _save() {
     final expected = parseMoney(_expected.text);
     final balance = parseMoney(_balance.text);
     if (expected == null || balance == null) {
       setState(() => _error = 'Enter both amounts.');
-      return;
+      return false;
     }
     try {
       context.storeRead.saveCycle(
@@ -54,23 +55,28 @@ class _CycleScreenState extends State<CycleScreen> {
           reserveBills: _reserve,
         ),
       );
-      showMessage(context, 'Pay cycle updated');
-      context.pop();
+      return true;
     } on CycleException catch (e) {
       setState(() => _error = e.message);
+      return false;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.store;
-    final c = context.colors;
     final today = store.today;
     return PageFrame(
       title: 'Pay cycle',
       eyebrow: 'Settings',
+      intro: 'This cycle started on ${formatLongDate(_cycle.start)}.',
       actions: [
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        DoneButton(
+          label: 'Save',
+          doneLabel: 'Pay cycle updated',
+          onSave: _save,
+          onDone: () => context.canPop() ? context.pop() : context.go('/home'),
+        ),
         TextButton(
           onPressed: () => context.push('/payday'),
           child: const Text('I’ve been paid: start next cycle'),
@@ -86,14 +92,15 @@ class _CycleScreenState extends State<CycleScreen> {
           onChanged: (v) => setState(() => _payday = v ?? _payday),
         ),
         const SizedBox(height: Space.xl),
-        Text('How often are you paid?', style: Styles.label),
-        const SizedBox(height: Space.s),
-        ChoiceList<Frequency>(
-          value: _frequency,
-          options: [for (final f in Frequency.values) (f, f.label, null)],
-          onChanged: (f) => setState(() => _frequency = f),
+        FieldLabel(
+          'How often are you paid?',
+          child: ChoiceList<Frequency>(
+            value: _frequency,
+            options: [for (final f in Frequency.values) (f, f.label, null)],
+            onChanged: (f) => setState(() => _frequency = f),
+          ),
         ),
-        const SizedBox(height: Space.l),
+        const SizedBox(height: Space.xl),
         MoneyField(label: 'Usual take-home pay', controller: _expected),
         const SizedBox(height: Space.l),
         MoneyField(
@@ -103,24 +110,11 @@ class _CycleScreenState extends State<CycleScreen> {
           errorText: _error,
         ),
         const SizedBox(height: Space.l),
-        Material(
-          color: c.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(context.softRadius),
-            side: BorderSide(color: c.separator),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: SwitchListTile(
-            value: _reserve,
-            onChanged: (v) => setState(() => _reserve = v),
-            title: Text('Bills come out of this money', style: Styles.bodyStrong),
-            subtitle: const Text('Set bills due before payday aside before working out the daily amount.'),
-          ),
-        ),
-        const SizedBox(height: Space.l),
-        Text(
-          'This cycle started on ${formatLongDate(_cycle.start)}.',
-          style: Styles.small.copyWith(color: c.muted),
+        SwitchCard(
+          title: 'Bills come out of this money',
+          detail: 'Set bills due before payday aside before working out the daily amount.',
+          value: _reserve,
+          onChanged: (v) => setState(() => _reserve = v),
         ),
       ],
     );

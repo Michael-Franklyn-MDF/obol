@@ -35,11 +35,42 @@ void main() {
         'pop/hero (citron on navy)': (c.pop, c.hero),
         'onHero/hero': (c.onHero, c.hero),
         'heroMuted/hero': (c.heroMuted, c.hero),
-        'onHero/heroTile': (c.onHero, c.heroTile),
-        'heroMuted/heroTile': (c.heroMuted, c.heroTile),
+        'onHero/heroTile': (c.onHero, Color.alphaBlend(c.heroTile, c.hero)),
+        'heroMuted/heroTile': (c.heroMuted, Color.alphaBlend(c.heroTile, c.hero)),
         'heroDanger/hero': (c.heroDanger, c.hero),
-        'pop/dock (Add button on dock)': (c.pop, c.dock),
+        'onTint/tint (operator keys)': (c.onTint, c.tint),
+        'onTint/surface (list icons)': (c.onTint, c.surface),
+        'snackbar': (c.bg, c.text),
+        // A panel runs from heroTop to heroMid behind text.
+        for (final (where, bg) in [('heroTop', c.heroTop), ('heroMid', c.heroMid)]) ...{
+          'onHero/$where': (c.onHero, bg),
+          'heroMuted/$where': (c.heroMuted, bg),
+          'heroDanger/$where': (c.heroDanger, bg),
+          'pop/$where': (c.pop, bg),
+          'onHero/heroPill on $where': (c.onHero, Color.alphaBlend(c.heroPill, bg)),
+        },
+        // Below that only tiles carry text.
+        'onHero/heroTile on heroGlow': (c.onHero, Color.alphaBlend(c.heroTile, c.heroGlow)),
+        'heroMuted/heroTile on heroGlow': (c.heroMuted, Color.alphaBlend(c.heroTile, c.heroGlow)),
+        'heroDanger/heroTile on heroGlow': (c.heroDanger, Color.alphaBlend(c.heroTile, c.heroGlow)),
+        'heroTop/onHero (chosen pill)': (c.heroTop, c.onHero),
       };
+      final marks = {
+        'chart/surface': (c.chart, c.surface),
+        'chartPast/surface': (c.chartPast, c.surface),
+        for (final (where, bg) in [('heroTop', c.heroTop), ('hero', c.hero)]) ...{
+          'heroChart/$where': (c.heroChart, bg),
+          'heroChartPast/$where': (c.heroChartPast, bg),
+        },
+      };
+      // Each shade of the day grid stands further from the card than the last.
+      final steps = [for (final shade in c.heat) contrast(shade, c.surface)];
+      for (var i = 1; i < steps.length; i++) {
+        expect(steps[i], greaterThan(steps[i - 1] * 1.15), reason: '$name heat $i');
+      }
+      for (final MapEntry(:key, value: (a, b)) in marks.entries) {
+        expect(contrast(a, b), greaterThanOrEqualTo(3), reason: '$name chart mark $key');
+      }
       for (final MapEntry(:key, value: (fg, bg)) in pairs.entries) {
         expect(
           contrast(fg, bg),

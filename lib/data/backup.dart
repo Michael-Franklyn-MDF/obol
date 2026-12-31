@@ -14,7 +14,11 @@ class InvalidBackupException implements Exception {
   String toString() => message;
 }
 
-String exportBackup(AppState state) => const JsonEncoder.withIndent('  ').convert(state.toJson());
+/// [at] is when the backup was made, saved as the phone's own clock time so
+/// its date is the same wherever the file is opened. Importing ignores it.
+String exportBackup(AppState state, {DateTime? at}) =>
+    const JsonEncoder.withIndent('  ')
+        .convert({...state.toJson(), 'exportedAt': (at ?? DateTime.now()).toLocal().toIso8601String()});
 
 String backupFileName(String today) => 'obol-backup-$today.json';
 

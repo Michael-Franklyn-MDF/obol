@@ -10,10 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
 import 'package:obol/data/app_store.dart';
+import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/prefs.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
+
+import '../test/domain/overview_sample.dart';
 
 const out = String.fromEnvironment('OUT');
 
@@ -63,17 +66,29 @@ Future<void> shot(
   AppStore store, {
   Size size = const Size(390, 844),
   String? location,
+  DesktopStore? desktop,
   Future<void> Function()? act,
+  bool window = false,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
-  await tester.pumpWidget(ObolApp(key: UniqueKey(), store: store, initialLocation: location));
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: const ValueKey('window'),
+      child: ObolApp(key: UniqueKey(), store: store, desktop: desktop, initialLocation: location),
+    ),
+  );
   await tester.pumpAndSettle();
   if (act != null) {
     await act();
     await tester.pumpAndSettle();
   }
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+  // The page alone, or with the sidebar and toolbar around it.
+  final boundary = window
+      ? find.byKey(const ValueKey('window')).evaluate().single.renderObject! as RenderRepaintBoundary
+      : tester.renderObject<RenderRepaintBoundary>(
+          find.descendant(of: find.byType(ObolApp), matching: find.byType(RepaintBoundary)).first,
+        );
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -83,14 +98,14 @@ Future<void> shot(
 
 void main() {
   setUpAll(() async {
-    await loadFont('Inter', 'assets/fonts/Inter-Variable.ttf');
-    await loadFont('Lora', 'assets/fonts/Lora-Variable.ttf');
+    await loadFont('Geist', 'assets/fonts/Geist-Variable.ttf');
     await loadFont(
       'MaterialIcons',
       '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     );
   });
   testWidgets('shots', (tester) async {
+    debugDisableShadows = false;
     await shot(tester, '01-welcome', AppStore(store: MemoryStore(), clock: () => '2026-11-10'));
     await shot(tester, '02-home', demo());
     await shot(tester, '03-home-dark', demo(theme: ThemePreference.dark));
@@ -106,6 +121,241 @@ void main() {
     await shot(tester, '09-home-wide', demo(), size: const Size(1280, 800));
     await shot(tester, '10-entry-small', demo(), size: const Size(360, 640), location: '/entry');
     await shot(tester, '11-setup', demo(cycle: false), location: '/setup');
+    Future<void> type(String keys) async {
+      for (final k in keys.split('')) {
+        await tester.tap(find.bySemanticsLabel(k));
+      }
+    }
+
+    await shot(tester, '13-entry-typed', demo(), location: '/entry', act: () => type('250'));
+    await shot(
+      tester,
+      '14-entry-dark-over',
+      demo(theme: ThemePreference.dark),
+      location: '/entry',
+      act: () => type('1200'),
+    );
+    final over = demo()..saveSpend(amount: 1200, category: 'cat-food', date: '2026-11-10');
+    await shot(tester, '15-home-over', over);
+    await shot(tester, '16-income', demo(), location: '/entry?kind=income', act: () => type('5000'));
+    await shot(tester, '17-home-small', demo(), size: const Size(360, 640));
+    await shot(
+      tester,
+      '18-home-dark-scrolled',
+      demo(theme: ThemePreference.dark),
+      act: () async {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -330));
+      },
+    );
+    await shot(tester, '19-entry-wide', demo(), size: const Size(1280, 800), location: '/entry');
     await shot(tester, '12-calendar-dark', demo(theme: ThemePreference.dark), location: '/calendar');
+    // A week with something in it, for the Activity chart.
+    AppStore week(ThemePreference theme) {
+      final s = demo(theme: theme);
+      for (final (day, amount, category, note) in [
+        ('04', 640.0, 'cat-other', 'Airtime'),
+        ('05', 380.0, 'cat-transport', 'Matatu'),
+        ('06', 1150.0, 'cat-food', 'Supper with friends'),
+        ('07', 900.0, 'cat-other', 'Movie night'),
+        ('08', 300.0, 'cat-food', 'Fruit and veg'),
+      ]) {
+        s.saveSpend(amount: amount, category: category, date: '2026-11-$day', note: note);
+      }
+      return s;
+    }
+
+    Future<void> tapLabel(String start) => tester.tap(find.bySemanticsLabel(RegExp('^$start')));
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      final n = theme.name;
+      await shot(tester, '20-activity-$n', week(theme), location: '/activity');
+      await shot(
+        tester,
+        '21-calendar-$n',
+        week(theme),
+        location: '/calendar',
+        act: () => tapLabel('Friday 20 November'),
+      );
+      await shot(
+        tester,
+        '22-plan-$n',
+        week(theme),
+        location: '/plan',
+        act: () => tapLabel('Friday 20 November'),
+      );
+      final debts = week(theme)
+        ..savePlanItem(
+          const Debt(
+            id: 'loan',
+            name: 'SACCO loan',
+            amount: 8000,
+            dayOfMonth: DayOfMonth.day(25),
+            endDate: '2027-07-25',
+            startingBalance: 96000,
+          ),
+        );
+      await shot(
+        tester,
+        '23-debts-$n',
+        debts,
+        location: '/plan',
+        act: () => tester.tap(find.textContaining('Debts')),
+      );
+    }
+    for (final tab in ['home', 'activity', 'calendar', 'plan']) {
+      await shot(
+        tester,
+        '24-$tab-wide',
+        week(ThemePreference.light),
+        size: const Size(1280, 800),
+        location: '/$tab',
+      );
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await shot(
+        tester,
+        '26-$tab-840-large',
+        week(ThemePreference.light),
+        size: const Size(840, 1100),
+        location: '/$tab',
+        window: true,
+      );
+      await shot(
+        tester,
+        '25-$tab-large',
+        week(ThemePreference.light),
+        size: const Size(360, 640),
+        location: '/$tab',
+      );
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    }
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      final n = theme.name;
+      final payday = AppStore(
+        store: MemoryStore(),
+        clock: () => '2026-11-28',
+        initial: demo().state,
+        theme: theme,
+      );
+      await shot(tester, '30-setup-$n', demo(cycle: false, theme: theme), location: '/setup');
+      await shot(tester, '31-start-cycle-$n', payday, location: '/payday');
+      for (final page in ['cycle', 'categories', 'data', 'help']) {
+        await shot(tester, '32-$page-$n', demo(theme: theme), location: '/settings/$page');
+      }
+    }
+    // The desktop overview.
+    Future<void> overview(
+      String name,
+      AppState state, {
+      String today = '2026-11-10',
+      ThemePreference theme = ThemePreference.light,
+      Size size = const Size(1440, 1900),
+      String page = '',
+      Future<void> Function()? act,
+    }) => shot(
+      tester,
+      name,
+      AppStore(store: MemoryStore(), clock: () => today, initial: state, theme: theme),
+      desktop: DesktopStore(MemoryStore()),
+      location: '/overview$page',
+      size: size,
+      act: act,
+    );
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview('40-overview-${theme.name}', overviewSample(), theme: theme);
+    }
+    await overview('41-overview-first', overviewSample(history: false, days: 3), today: '2026-10-30');
+    await overview('41-overview-short', overviewSample(spendMore: 4));
+    await overview('41-overview-payday', overviewSample(), today: '2026-11-28');
+    await overview('42-overview-840', overviewSample(), size: const Size(840, 2400));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await overview('42-overview-large', overviewSample(), size: const Size(1000, 3600));
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    Future<void> tryOut(double perDay) async {
+      tester.widget<Slider>(find.byType(Slider).first).onChanged!(perDay);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Include Wedding'));
+    }
+
+    const desk = Size(1440, 900);
+    await overview('44-what-if-light', overviewSample(), page: '/payday', size: desk, act: () => tryOut(500));
+    await overview(
+      '44-what-if-dark',
+      overviewSample(),
+      page: '/payday',
+      size: desk,
+      theme: ThemePreference.dark,
+      act: () => tryOut(1700),
+    );
+    await overview('45-payday-840', overviewSample(), page: '/payday', size: const Size(840, 1300));
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview(
+        '46-spending-${theme.name}',
+        overviewSample(),
+        page: '/spending',
+        size: desk,
+        theme: theme,
+      );
+      await overview(
+        '47-trends-${theme.name}',
+        overviewSample(long: true),
+        page: '/trends',
+        size: const Size(1440, 1000),
+        theme: theme,
+      );
+    }
+    await overview(
+      '46-spending-picked',
+      overviewSample(),
+      page: '/spending',
+      size: desk,
+      act: () => tester.tap(find.text('Shopping').first),
+    );
+    await overview(
+      '47-trends-first',
+      overviewSample(history: false, days: 3),
+      page: '/trends',
+      size: desk,
+      today: '2026-10-30',
+    );
+    await overview('47-trends-840', overviewSample(long: true), page: '/trends', size: const Size(840, 1400));
+    const tall = Size(1440, 1150);
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview('48-cycles-${theme.name}', overviewSample(), page: '/cycles', size: tall, theme: theme);
+    }
+    await overview('48-cycles-first', overviewSample(history: false), page: '/cycles', size: desk);
+    await overview(
+      '48-cycles-weekly',
+      withCycles(overviewSample(), 30, days: 7),
+      page: '/cycles',
+      size: tall,
+    );
+    await overview(
+      '48-cycles-840',
+      withCycles(overviewSample(), 11),
+      page: '/cycles',
+      size: const Size(840, 1300),
+    );
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await overview('48-cycles-large', overviewSample(), page: '/cycles', size: const Size(1000, 2600));
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    for (final page in ['payday', 'spending', 'trends']) {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await overview(
+        '49-$page-large',
+        overviewSample(long: true),
+        page: '/$page',
+        size: const Size(1000, 2600),
+      );
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await overview(
+        '49-$page-1920',
+        overviewSample(long: true),
+        page: '/$page',
+        size: const Size(1920, 1080),
+      );
+    }
+    for (final page in ['payday', 'spending', 'trends', 'cycles']) {
+      await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
+    }
+    debugDisableShadows = true;
   });
 }

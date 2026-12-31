@@ -25,8 +25,10 @@ Future<void> saveTextFile(BuildContext context, String fileName, String text) as
   );
 }
 
-/// Lets the user pick a backup file; returns its text, or null if cancelled.
-Future<String?> pickTextFile() async {
+typedef PickedFile = ({String name, String text});
+
+/// Lets the user pick a backup file; returns null if cancelled.
+Future<PickedFile?> pickTextFile() async {
   const group = XTypeGroup(
     label: 'Backup',
     extensions: ['json'],
@@ -34,5 +36,5 @@ Future<String?> pickTextFile() async {
     uniformTypeIdentifiers: ['public.json'],
   );
   final file = await openFile(acceptedTypeGroups: [group]);
-  return file?.readAsString();
+  return file == null ? null : (name: file.name, text: await file.readAsString());
 }

@@ -111,6 +111,7 @@ CustomTransitionPage<void> growPage(GoRouterState state, Widget child, {bool ful
       transitionsBuilder: (context, animation, _, child) => GrowSurface(
         animation: animation,
         color: context.colors.bg,
+        folds: true,
         child: fullscreenDialog ? child : _EdgeSwipeBack(child: child),
       ),
       child: child,
@@ -187,9 +188,14 @@ class GrowSurface extends StatefulWidget {
     required this.animation,
     required this.color,
     this.borderRadius = BorderRadius.zero,
+    this.folds = false,
     required this.child,
   });
   final Animation<double> animation;
+
+  /// Whether it closes by shrinking whole, for pages, rather than by the way
+  /// it opened.
+  final bool folds;
 
   /// The child's own background, reached at the end.
   final Color color;
@@ -204,6 +210,8 @@ class _GrowSurfaceState extends State<GrowSurface> {
   final TapOrigin? _origin = TapOrigin.take();
   late CurvedAnimation _grow;
   late CurvedAnimation _content;
+  late CurvedAnimation _folded;
+  bool _folding = false;
 
   @override
   void initState() {
@@ -215,8 +223,10 @@ class _GrowSurfaceState extends State<GrowSurface> {
   void didUpdateWidget(GrowSurface old) {
     super.didUpdateWidget(old);
     if (old.animation != widget.animation) {
+      old.animation.removeStatusListener(_onStatus);
       _grow.dispose();
       _content.dispose();
+      _folded.dispose();
       _curve();
     }
   }
@@ -228,12 +238,24 @@ class _GrowSurfaceState extends State<GrowSurface> {
       curve: const Interval(0.25, 0.75, curve: Curves.easeOut),
       reverseCurve: const Interval(0.45, 1),
     );
+    // Whole until it is nearly back in place.
+    _folded = CurvedAnimation(parent: widget.animation, curve: const Interval(0.42, 0.62));
+    widget.animation.addStatusListener(_onStatus);
+  }
+
+  /// A page closed while still opening goes back the way it came.
+  void _onStatus(AnimationStatus status) {
+    final folding =
+        widget.folds && status == AnimationStatus.reverse && (_folding || widget.animation.value > 0.95);
+    if (folding != _folding && status != AnimationStatus.dismissed) setState(() => _folding = folding);
   }
 
   @override
   void dispose() {
+    widget.animation.removeStatusListener(_onStatus);
     _grow.dispose();
     _content.dispose();
+    _folded.dispose();
     super.dispose();
   }
 
@@ -247,7 +269,11 @@ class _GrowSurfaceState extends State<GrowSurface> {
       origin: plain ? null : _origin,
       color: widget.color,
       borderRadius: widget.borderRadius,
-      child: FadeTransition(opacity: plain ? widget.animation : _content, child: widget.child),
+      folding: _folding,
+      child: FadeTransition(
+        opacity: plain ? widget.animation : (_folding ? _folded : _content),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -258,29 +284,32 @@ class _GrowBox extends SingleChildRenderObjectWidget {
     required this.origin,
     required this.color,
     required this.borderRadius,
+    required this.folding,
     super.child,
   });
   final Animation<double> animation;
   final TapOrigin? origin;
   final Color color;
   final BorderRadius borderRadius;
+  final bool folding;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGrow(animation, origin, color, borderRadius);
+      _RenderGrow(animation, origin, color, borderRadius, folding);
 
   @override
   void updateRenderObject(BuildContext context, _RenderGrow box) => box
     ..animation = animation
     ..origin = origin
     ..color = color
-    ..borderRadius = borderRadius;
+    ..borderRadius = borderRadius
+    ..folding = folding;
 }
 
 /// Lays the child out in its final place and only paints it differently, so
 /// a page is laid out once and taps already land where they should.
 class _RenderGrow extends RenderProxyBox {
-  _RenderGrow(this._animation, this._origin, this._color, this._borderRadius);
+  _RenderGrow(this._animation, this._origin, this._color, this._borderRadius, this._folding);
 
   Animation<double> _animation;
   set animation(Animation<double> value) {
@@ -312,7 +341,15 @@ class _RenderGrow extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  bool _folding;
+  set folding(bool value) {
+    if (value == _folding) return;
+    _folding = value;
+    markNeedsPaint();
+  }
+
   final _clip = LayerHandle<ClipRRectLayer>();
+  final _scale = LayerHandle<TransformLayer>();
 
   @override
   void attach(PipelineOwner owner) {
@@ -329,6 +366,7 @@ class _RenderGrow extends RenderProxyBox {
   @override
   void dispose() {
     _clip.layer = null;
+    _scale.layer = null;
     super.dispose();
   }
 
@@ -338,6 +376,7 @@ class _RenderGrow extends RenderProxyBox {
     final t = _animation.value;
     if (origin == null || t >= 1) {
       _clip.layer = null;
+      _scale.layer = null;
       super.paint(context, offset);
       return;
     }
@@ -348,18 +387,29 @@ class _RenderGrow extends RenderProxyBox {
     final radius = BorderRadius.lerp(BorderRadius.circular(origin.radius), _borderRadius, t)!;
     // The shape fades at the very end of closing, so what was tapped is
     // back in view before the surface has gone.
-    final color = Color.lerp(origin.color ?? _color, _color, t)!.withValues(alpha: math.min(1, t / 0.08));
+    // Folding, a page keeps its own colour until it is small.
+    final tone = _folding ? (t / 0.3).clamp(0.0, 1.0) : t;
+    final color = Color.lerp(origin.color ?? _color, _color, tone)!.withValues(alpha: math.min(1, t / 0.08));
     final shape = radius.toRRect(rect);
     context.canvas.drawRRect(shape.shift(offset), Paint()..color = color);
-    _clip.layer = context.pushClipRRect(
-      needsCompositing,
-      offset,
-      rect,
-      shape,
-      // The content's top edge travels with the shape.
-      (context, offset) => super.paint(context, offset + Offset(0, rect.top)),
-      oldLayer: _clip.layer,
-    );
+    _clip.layer = context.pushClipRRect(needsCompositing, offset, rect, shape, (context, offset) {
+      if (_folding) {
+        final scale = rect.width / size.width;
+        _scale.layer = context.pushTransform(
+          needsCompositing,
+          offset,
+          Matrix4.identity()
+            ..translateByDouble(rect.left, rect.top, 0, 1)
+            ..scaleByDouble(scale, scale, 1, 1),
+          super.paint,
+          oldLayer: _scale.layer,
+        );
+      } else {
+        // The content's top edge travels with the shape.
+        _scale.layer = null;
+        super.paint(context, offset + Offset(0, rect.top));
+      }
+    }, oldLayer: _clip.layer);
   }
 }
 
