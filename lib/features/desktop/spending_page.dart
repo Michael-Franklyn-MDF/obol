@@ -121,7 +121,7 @@ class _Expense extends StatelessWidget {
                 ],
               ),
             ),
-            Text(formatNumber(roundMoney(item.amount)), style: money(14, letterSpacing: 0)),
+            Text(formatMoney(roundMoney(item.amount), symbol: false), style: money(14, letterSpacing: 0)),
           ],
         ),
       ),

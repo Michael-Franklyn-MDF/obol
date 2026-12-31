@@ -103,6 +103,9 @@ void main() {
   testWidgets('removing a backup asks first', (tester) async {
     await desktop.open(backupFile());
     await pump(tester);
+    // The menu scrolls in a short window.
+    await tester.ensureVisible(find.text('Remove backup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove backup'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));

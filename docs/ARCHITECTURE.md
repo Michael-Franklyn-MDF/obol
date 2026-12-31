@@ -7,7 +7,7 @@ calls: data lives on the device in `shared_preferences` (on the web, the
 browser's `localStorage`).
 
 Dependencies are deliberately few: `go_router`, `shared_preferences`,
-`file_selector`, `share_plus`, and `material_ui` (Flutter's Material library,
+`file_selector`, `share_plus`, `local_auth` (the phone's unlock prompt), and `material_ui` (Flutter's Material library,
 which moved out of `package:flutter` in 3.50). State is a single
 `ChangeNotifier`; there is no state-management library. The font (Geist) is
 bundled in `assets/fonts/` with its OFL licence, so nothing is fetched at
@@ -62,6 +62,9 @@ Pure functions over immutable models. "Today" is always passed in as a
 - `format.dart`, `money.dart`: `KSh` formatting and rounding that match
   JavaScript exactly (`Math.round` semantics, half away from zero on the
   shortest decimal), so the same data shows the same numbers in both apps.
+  Show money with `formatMoney`, never `formatNumber`: it is the one place
+  that hides amounts (`amountsHidden`). Put labels for screen readers through
+  `spoken`.
 - `amount_expression.dart`: the keypad's sums (`500+2×350`).
 
 ### Parity with the old app
@@ -98,8 +101,15 @@ the React app; to regenerate, check out that commit.
   browser. Saved under `obol-desktop-view`, never in the app's own data.
   `readBackup` works out the day it was made, which is "today" for its
   figures. `obol-desktop-app` is set when the full app was chosen instead.
-- `prefs.dart`: theme choice (system, light, dark) under
-  `salary-planner-prefs`, separate from the data.
+- `prefs.dart`: choices about the device (theme, hiding amounts, the lock and
+  its delay) under `salary-planner-prefs`, separate from the data and from
+  backups.
+- `app_lock.dart`: `AppLock` decides when the app is locked; `PhoneAuth` asks
+  for the phone's screen lock. Turning the lock on or off asks too. If the
+  phone no longer has a screen lock, Obol opens rather than shutting its owner
+  out. It keeps people out of the app; stored data is not encrypted. While on,
+  `MainActivity` keeps Obol's picture out of recent apps (before Android 13
+  that also blocks screenshots). `features/lock.dart` covers the app.
 
 On the web, `shared_preferences` prefixes its keys with `flutter.`, so the
 React app's data (unprefixed) is not read automatically and is never

@@ -20,13 +20,27 @@ const monthNames = [
   'December',
 ];
 
+/// While true, [formatMoney] gives [hiddenAmount] in place of the figures, so
+/// that every sentence and label with money in it is covered. Set by
+/// `AppStore` from the user's choice.
+bool amountsHidden = false;
+
+const hiddenAmount = '••••';
+
+/// [text] for a screen reader, which would read the dots one by one.
+String spoken(String text) =>
+    text.replaceAll('KSh $hiddenAmount', 'hidden amount').replaceAll(hiddenAmount, 'hidden amount');
+
 /// `KSh 1,234.5`: thousands separators, up to 2 decimals (half away from zero,
 /// on the shortest decimal form like `Intl.NumberFormat`), minus sign if negative.
-String formatMoney(double amount, {bool symbol = true}) {
-  final text = formatNumber(amount);
+/// Pass [show] for an amount being typed, which is never hidden.
+String formatMoney(double amount, {bool symbol = true, bool show = false}) {
+  final text = amountsHidden && !show ? hiddenAmount : formatNumber(amount);
   return symbol ? 'KSh $text' : text;
 }
 
+/// The bare figures, for calculations and text fields. For money on screen use
+/// [formatMoney], which can be hidden.
 String formatNumber(double amount) {
   if (amount.isNaN) return 'NaN';
   if (amount.isInfinite) return amount > 0 ? '∞' : '-∞';
@@ -60,6 +74,7 @@ String formatNumber(double amount) {
 
 /// A short figure for tight spaces: `2,400`, then `125k` and `1.2M`.
 String formatCompact(double amount) {
+  if (amountsHidden) return hiddenAmount;
   final size = amount.abs();
   if (size < 99999.5) return formatNumber(amount.roundToDouble());
   if (size < 999500) return '${formatNumber((amount / 1000).roundToDouble())}k';

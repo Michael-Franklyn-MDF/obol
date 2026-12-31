@@ -7,6 +7,7 @@ import '../../ui/store_scope.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/fields.dart';
+import 'privacy_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -46,9 +47,13 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: Space.xl),
         const SectionHeader('Appearance', inset: true),
         const SizedBox(height: Space.xs),
-        _ThemePicker(value: store.theme, onChanged: store.setTheme),
+        _ThemePicker(value: store.prefs.theme, onChanged: store.setTheme),
         const SizedBox(height: Space.s),
         const Note('Text size and reduced motion follow your device’s accessibility settings.'),
+        const SizedBox(height: Space.xl),
+        const SectionHeader('Keep it private', inset: true),
+        const SizedBox(height: Space.xs),
+        const PrivacySettings(),
         const SizedBox(height: Space.xl),
         ListGroup(
           children: [

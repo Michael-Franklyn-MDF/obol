@@ -10,10 +10,12 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/icons.dart';
+import '../lock.dart';
 import '../plan/plan_item_sheet.dart';
+import '../settings/privacy_settings.dart';
 import 'onboarding_frame.dart';
 
-/// First-run setup: payday → balance → bills → first number.
+/// First-run setup: payday → balance → bills → first number → privacy.
 class SetupFlow extends StatefulWidget {
   const SetupFlow({super.key});
 
@@ -35,7 +37,7 @@ class _SetupFlowState extends State<SetupFlow> {
   bool _reserve = true;
   bool _tried = false;
 
-  static const _steps = 4;
+  static const _steps = 5;
 
   @override
   void dispose() {
@@ -96,7 +98,8 @@ class _SetupFlowState extends State<SetupFlow> {
       0 => ('When do you get paid next?', _paydayStep(today)),
       1 => ('What do you have until then?', _balanceStep()),
       2 => ('Your bills before payday', _billsStep(today)),
-      _ => ('Your first number', _previewStep(today)),
+      3 => ('Your first number', _previewStep(today)),
+      _ => ('Keep it private', _privacyStep()),
     };
     return PopScope(
       canPop: _step == 0,
@@ -109,7 +112,7 @@ class _SetupFlowState extends State<SetupFlow> {
         progress: (_step + 1, _steps),
         onBack: _back,
         panel: _panel(),
-        hero: _step == _steps - 1 ? _number(today) : null,
+        hero: _step == 3 ? _number(today) : null,
         primary: PopButton(
           height: 54,
           onPressed: _next,
@@ -137,6 +140,7 @@ class _SetupFlowState extends State<SetupFlow> {
             ('Money until payday', 'What you have to last until then.'),
             ('Bills', 'Anything due before payday.'),
             ('Your first number', 'What’s safe to spend today.'),
+            ('Privacy', 'Who else can see it.'),
           ],
         ),
         const SizedBox(height: Space.xl),
@@ -282,6 +286,18 @@ class _SetupFlowState extends State<SetupFlow> {
       const Note('No bills? That’s fine, just continue.'),
     ];
   }
+
+  List<Widget> _privacyStep() => [
+    Note(
+      LockScope.of(context) == null
+          ? 'Your numbers stay in this browser. You can also hide them from anyone looking at your screen.'
+          : 'Your numbers stay on this phone. You can also keep them from anyone who picks it up or looks over your shoulder.',
+    ),
+    const SizedBox(height: Space.l),
+    const PrivacySettings(),
+    const SizedBox(height: Space.l),
+    const Note('Both are optional, and you can change them later in Settings.'),
+  ];
 
   Allowance _preview(String today) => allowance(configureCycle(context.store.state, _setup!, today), today);
 

@@ -35,6 +35,9 @@ What the suite covers:
   chart labels and hover details, reading a chart from the keyboard or a
   screen reader, trying out a what if, picking a category, the daily grid, few
   and many pay cycles, and every page at 840 to 1920 px and 200% text.
+- `test/data/app_lock_test.dart` and `test/widgets/privacy_test.dart`: when
+  the lock asks and when it does not, what it covers and keeps, turning it on
+  and off, and no amount left showing on any page while they are hidden.
 - `test/widgets/chart_axis_test.dart`: round axis steps and short labels.
 - `test/widgets/motion_test.dart`: the dock shrinking and returning, the
   opening animation (landing, skipping, reduced motion), sheets opening and
@@ -83,6 +86,13 @@ FLUTTER_ROOT=$(dirname $(dirname $(which flutter))) \
    returns.
 8. **Back button** (Android): goes back through screens and leaves the app
    from Home.
+
+9. **Lock** (Android): turn it on in Settings, close Obol fully and reopen;
+   unlock with a fingerprint and with the phone's PIN. Cancel: it stays
+   locked and Unlock asks again. Leave for longer than the chosen time and
+   come back. Recent apps shows no figures. Export a backup with "Straight
+   away" chosen.
+10. **Hide amounts**: tap the eye, look through every tab, close and reopen.
 
 ## Release gate
 

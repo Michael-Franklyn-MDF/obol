@@ -7,7 +7,13 @@ import '../splash_scope.dart';
 import '../theme/tokens.dart';
 
 /// An amount as text, with a smaller, lighter `KSh` before the figures.
-TextSpan moneySpan(double amount, TextStyle style, {String prefix = '', Color? symbolColor}) {
+TextSpan moneySpan(
+  double amount,
+  TextStyle style, {
+  String prefix = '',
+  Color? symbolColor,
+  bool show = false,
+}) {
   final size = style.fontSize ?? 15;
   return TextSpan(
     style: style,
@@ -23,7 +29,7 @@ TextSpan moneySpan(double amount, TextStyle style, {String prefix = '', Color? s
           letterSpacing: 0,
         ),
       ),
-      TextSpan(text: formatMoney(amount, symbol: false)),
+      TextSpan(text: formatMoney(amount, symbol: false, show: show)),
     ],
   );
 }
@@ -37,10 +43,14 @@ class MoneyText extends StatelessWidget {
     this.color,
     this.symbolColor,
     this.symbol = true,
+    this.show = false,
     this.alignment = AlignmentDirectional.centerStart,
   });
 
   final double amount;
+
+  /// Shows the figures even while amounts are hidden, for one being typed.
+  final bool show;
   final TextStyle? style;
   final Color? color;
   final Color? symbolColor;
@@ -58,8 +68,12 @@ class MoneyText extends StatelessWidget {
       alignment: alignment,
       child: Text.rich(
         symbol
-            ? moneySpan(amount, s, symbolColor: symbolColor)
-            : TextSpan(text: formatMoney(amount, symbol: false), style: s),
+            ? moneySpan(amount, s, symbolColor: symbolColor, show: show)
+            : TextSpan(
+                text: formatMoney(amount, symbol: false, show: show),
+                style: s,
+              ),
+        semanticsLabel: amountsHidden && !show ? spoken(hiddenAmount) : null,
         maxLines: 1,
         softWrap: false,
       ),
@@ -192,6 +206,7 @@ class SectionHeader extends StatelessWidget {
             flex: 2,
             child: Text(
               trailing!,
+              semanticsLabel: spoken(trailing!),
               textAlign: TextAlign.end,
               style: Styles.small.copyWith(color: context.colors.muted),
             ),
@@ -359,6 +374,7 @@ class RowTile extends StatelessWidget {
               prefix: amountPrefix,
               symbolColor: amountColor ?? c.muted,
             ),
+            semanticsLabel: amountsHidden ? spoken(hiddenAmount) : null,
           );
     return MergeSemantics(
       child: Semantics(
@@ -778,6 +794,7 @@ class ValueLine extends StatelessWidget {
     );
     final amount = Text(
       formatMoney(value),
+      semanticsLabel: spoken(formatMoney(value)),
       style: Styles.bodyStrong.copyWith(
         color: color ?? context.colors.text,
         fontFeatures: const [FontFeature.tabularFigures()],

@@ -97,8 +97,13 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Step 4: preview, then start.
+    // Step 4: preview.
     expect(find.text('KSh 2,350'), findsWidgets);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 5: privacy, both off unless chosen.
+    expect(store.prefs.hideAmounts, isFalse);
     await tester.tap(find.text('Start using Obol'));
     await tester.pumpAndSettle();
     expect(store.state.cycle?.nextPayday, '2026-11-28');
@@ -563,7 +568,7 @@ void main() {
     await pumpApp(tester, store, location: '/settings');
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
-    expect(store.theme, ThemePreference.dark);
+    expect(store.prefs.theme, ThemePreference.dark);
   });
 
   testWidgets('payday: confirm income to start the next cycle', (tester) async {
@@ -604,7 +609,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '60000');
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Step 2 of 4'), findsOneWidget);
+    expect(find.text('Step 2 of 5'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('When do you get paid next?'), findsOneWidget);

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
+import 'package:obol/data/app_lock.dart';
 import 'package:obol/data/app_store.dart';
 import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/prefs.dart';
@@ -17,6 +18,7 @@ import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
 
 import '../test/domain/overview_sample.dart';
+import '../test/fake_auth.dart';
 
 const out = String.fromEnvironment('OUT');
 
@@ -31,7 +33,11 @@ AppStore demo({
   ThemePreference theme = ThemePreference.light,
   bool cycle = true,
 }) {
-  final s = AppStore(store: MemoryStore(), clock: () => today, theme: theme);
+  final s = AppStore(
+    store: MemoryStore(),
+    clock: () => today,
+    prefs: Prefs(theme: theme),
+  );
   s.savePlanItem(
     const RecurringExpense(id: 'rent', name: 'Rent', amount: 45000, dayOfMonth: DayOfMonth.day(20)),
   );
@@ -67,6 +73,7 @@ Future<void> shot(
   Size size = const Size(390, 844),
   String? location,
   DesktopStore? desktop,
+  AppLock? lock,
   Future<void> Function()? act,
   bool window = false,
 }) async {
@@ -75,7 +82,7 @@ Future<void> shot(
   await tester.pumpWidget(
     RepaintBoundary(
       key: const ValueKey('window'),
-      child: ObolApp(key: UniqueKey(), store: store, desktop: desktop, initialLocation: location),
+      child: ObolApp(key: UniqueKey(), store: store, lock: lock, desktop: desktop, initialLocation: location),
     ),
   );
   await tester.pumpAndSettle();
@@ -233,7 +240,7 @@ void main() {
         store: MemoryStore(),
         clock: () => '2026-11-28',
         initial: demo().state,
-        theme: theme,
+        prefs: Prefs(theme: theme),
       );
       await shot(tester, '30-setup-$n', demo(cycle: false, theme: theme), location: '/setup');
       await shot(tester, '31-start-cycle-$n', payday, location: '/payday');
@@ -253,7 +260,12 @@ void main() {
     }) => shot(
       tester,
       name,
-      AppStore(store: MemoryStore(), clock: () => today, initial: state, theme: theme),
+      AppStore(
+        store: MemoryStore(),
+        clock: () => today,
+        initial: state,
+        prefs: Prefs(theme: theme),
+      ),
       desktop: DesktopStore(MemoryStore()),
       location: '/overview$page',
       size: size,
@@ -355,6 +367,81 @@ void main() {
     }
     for (final page in ['payday', 'spending', 'trends', 'cycles']) {
       await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
+    }
+    debugDisableShadows = true;
+  });
+
+  testWidgets('privacy', (tester) async {
+    debugDisableShadows = false;
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      final n = theme.name;
+      AppStore store({bool lock = false}) {
+        final s = demo(theme: theme);
+        s.setPrefs(s.prefs.copyWith(hideAmounts: true, lock: lock));
+        return s;
+      }
+
+      AppLock lock(AuthOutcome next, {bool on = false}) => AppLock(
+        auth: FakeAuth()..next = next,
+        prefs: () => Prefs(lock: on),
+      );
+
+      for (final page in ['home', 'activity', 'calendar', 'plan', 'entry']) {
+        await shot(tester, '60-hidden-$page-$n', store(), location: '/$page');
+      }
+      await shot(tester, '61-locked-$n', store(), lock: lock(AuthOutcome.cancelled, on: true), window: true);
+      await shot(
+        tester,
+        '62-settings-$n',
+        store(lock: true),
+        lock: lock(AuthOutcome.ok),
+        location: '/settings',
+        size: const Size(390, 1500),
+      );
+      await shot(
+        tester,
+        '63-hidden-wide-$n',
+        store(),
+        location: '/home',
+        size: const Size(1200, 844),
+        window: true,
+      );
+      final sample = AppStore(
+        store: MemoryStore(),
+        clock: () => '2026-11-10',
+        initial: overviewSample(),
+        prefs: Prefs(theme: theme, hideAmounts: true),
+      );
+      await shot(
+        tester,
+        '64-hidden-overview-$n',
+        sample,
+        location: '/overview',
+        size: const Size(1280, 1500),
+        desktop: DesktopStore.load(MemoryStore()),
+      );
+      await shot(
+        tester,
+        '65-setup-$n',
+        demo(cycle: false, theme: theme),
+        lock: lock(AuthOutcome.ok),
+        location: '/setup',
+        act: () async {
+          await tester.tap(find.bySemanticsLabel(RegExp('^Next payday')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('28'));
+          await tester.tap(find.text('OK'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, '95000');
+          await tester.tap(find.text('Continue'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, '87300');
+          for (var i = 0; i < 3; i++) {
+            await tester.tap(find.text('Continue'));
+            await tester.pumpAndSettle();
+          }
+        },
+      );
     }
     debugDisableShadows = true;
   });

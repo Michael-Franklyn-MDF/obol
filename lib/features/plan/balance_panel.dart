@@ -166,7 +166,7 @@ class _Stop extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      label: semanticLabel,
+      label: spoken(semanticLabel),
       onTap: onTap,
       excludeSemantics: true,
       child: Material(

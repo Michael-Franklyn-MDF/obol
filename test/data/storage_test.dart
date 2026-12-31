@@ -196,11 +196,11 @@ void main() {
 
   test('theme preference is stored apart from the data', () async {
     final store = MemoryStore();
-    expect(loadThemePreference(store), ThemePreference.system);
-    await saveThemePreference(store, ThemePreference.dark);
-    expect(loadThemePreference(store), ThemePreference.dark);
+    expect(loadPrefs(store).theme, ThemePreference.system);
+    await savePrefs(store, const Prefs(theme: ThemePreference.dark));
+    expect(loadPrefs(store).theme, ThemePreference.dark);
     expect(store.values.keys, [prefsKey]);
     store.values[prefsKey] = 'garbage';
-    expect(loadThemePreference(store), ThemePreference.system);
+    expect(loadPrefs(store).theme, ThemePreference.system);
   });
 }

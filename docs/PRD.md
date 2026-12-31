@@ -58,9 +58,9 @@ tests).
 ## 5. Screens
 
 - **Welcome**: what Obol does, Get started, Restore a backup.
-- **Setup** (4 steps, Back works): payday, frequency and pay; money now and
+- **Setup** (5 steps, Back works): payday, frequency and pay; money now and
   reserving; bills before payday (add or reuse plan items, with a preview);
-  the first number.
+  the first number; the lock and hiding amounts, both optional.
 - **Home**: date and greeting; the "Safe to spend today" card (allowance,
   progress, days to payday, tap for the breakdown); free until payday;
   record income; Coming up (bills, tap to mark paid or edit); Today's
@@ -76,8 +76,16 @@ tests).
 - **Plan**: Recurring, One-off and Debts with counts and totals; items
   without a day are flagged; edit or delete in a sheet.
 - **Settings**: your name, pay cycle, categories (deleting one moves its
-  entries to Other), appearance (system, light, dark), your data (export,
+  entries to Other), appearance (system, light, dark), the lock, hiding
+  amounts, your data (export,
   import, clear all), help, privacy, terms.
+- **Hide amounts**: an eye on Home (the toolbar on wide screens, the menu in
+  the desktop overview) shows `••••` for every amount until tapped again, also
+  after closing the app. Only an amount being typed or edited still shows.
+- **Lock** (off by default, not in browsers): asks for the phone's own lock on
+  opening, and after being away for a chosen time (straight away, 1 minute, 5
+  minutes). There is no Obol PIN, as nobody could reset a forgotten one. The
+  page underneath and anything half typed are kept.
 - Saving turns the button into a tick, then closes the screen. Deleting and
   starting a new cycle show a snackbar with **Undo**. Destructive
   actions that can't be undone ask first.

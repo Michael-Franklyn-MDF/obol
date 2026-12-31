@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'desktop/desktop_gate.dart';
+import 'settings/privacy_settings.dart';
 import '../ui/motion.dart';
 import '../ui/store_scope.dart';
 import '../ui/theme/app_theme.dart';
@@ -437,6 +438,8 @@ class _Toolbar extends StatelessWidget {
     const compact = Size(0, 32);
     const pad = EdgeInsets.symmetric(horizontal: Space.m);
     final text = Styles.label;
+    final hidden = context.store.prefs.hideAmounts;
+    final hasCycle = context.store.hasCycle;
     // Very large text leaves no room for the whole names beside the title.
     final short = !context.fitsColumns;
     return Container(
@@ -460,6 +463,15 @@ class _Toolbar extends StatelessWidget {
                     child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Styles.headline),
                   ),
                 ),
+                if (hasCycle) ...[
+                  // Above the navigator, so there is nowhere for a tooltip.
+                  IconButton(
+                    style: IconButton.styleFrom(minimumSize: const Size(40, 40)),
+                    onPressed: context.storeRead.toggleAmounts,
+                    icon: Icon(hideAmountsIcon(hidden), size: 19, semanticLabel: hideAmountsLabel(hidden)),
+                  ),
+                  const SizedBox(width: Space.s),
+                ],
                 if (showAdd) ...[
                   TapSource(
                     color: c.surface,

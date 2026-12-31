@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' hide Category;
 
 import '../domain/cycle.dart';
 import '../domain/dates.dart' as dates;
+import '../domain/format.dart' show amountsHidden;
 import '../domain/ids.dart';
 import '../domain/models.dart';
 import 'prefs.dart';
@@ -47,21 +48,23 @@ class AppStore extends ChangeNotifier {
   AppStore({
     required this._store,
     AppState initial = const AppState(),
-    this._theme = ThemePreference.system,
+    this._prefs = const Prefs(),
     String Function()? clock,
   }) : _state = initial,
-       _clock = clock ?? dates.today;
+       _clock = clock ?? dates.today {
+    amountsHidden = _prefs.hideAmounts;
+  }
 
   final KeyValueStore _store;
   final String Function() _clock;
   AppState _state;
-  ThemePreference _theme;
+  Prefs _prefs;
   String? _saveError;
   Future<void> _saving = Future.value();
   EntryDraft? draft;
 
   AppState get state => _state;
-  ThemePreference get theme => _theme;
+  Prefs get prefs => _prefs;
   String get today => _clock();
 
   /// Non-null when the latest save failed. The data is still in memory.
@@ -301,11 +304,16 @@ class AppStore extends ChangeNotifier {
 
   // Preferences ---------------------------------------------------------------
 
-  Future<void> setTheme(ThemePreference theme) async {
-    _theme = theme;
+  Future<void> setPrefs(Prefs prefs) async {
+    _prefs = prefs;
+    amountsHidden = prefs.hideAmounts;
     notifyListeners();
-    await saveThemePreference(_store, theme);
+    await savePrefs(_store, prefs);
   }
+
+  Future<void> setTheme(ThemePreference theme) => setPrefs(_prefs.copyWith(theme: theme));
+
+  Future<void> toggleAmounts() => setPrefs(_prefs.copyWith(hideAmounts: !_prefs.hideAmounts));
 
   void setDraft(EntryDraft? value) {
     draft = value;

@@ -133,7 +133,7 @@ class _Bar extends StatelessWidget {
     );
     return Semantics(
       container: true,
-      label: '${today ? 'Today' : formatLongDate(date)}, ${formatMoney(total)} spent',
+      label: spoken('${today ? 'Today' : formatLongDate(date)}, ${formatMoney(total)} spent'),
       excludeSemantics: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
