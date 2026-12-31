@@ -10,6 +10,8 @@ import 'package:obol/data/backup_io.dart';
 import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/models.dart';
+import 'package:obol/features/desktop/charts.dart';
+import 'package:obol/features/desktop/cycles_page.dart';
 import 'package:obol/features/desktop/payday_page.dart';
 import 'package:obol/features/entry/entry_screen.dart';
 
@@ -513,6 +515,65 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await overview(tester, page: '/trends', state: overviewSample(history: false, days: 0));
       expect(find.textContaining('Expenses you add on your phone'), findsOneWidget);
+    });
+  });
+
+  group('pay cycles', () {
+    final bars = find.byType(CycleBars);
+    Finder line(String text) =>
+        find.descendant(of: find.byType(CycleTable), matching: find.textContaining(text));
+
+    testWidgets('a table has the figures behind the bars', (tester) async {
+      await overview(tester, page: '/cycles');
+      expect(find.text('This could be your best finish since June 2026.'), findsOneWidget);
+      expect(line(' to '), findsNWidgets(5));
+      expect(
+        find.bySemanticsLabel(
+          '28 Sep to 28 Oct: money in 97,000, bills 62,000, spending 32,560, left over 2,440',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^This cycle, forecast: money in .*left over 7,120')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Show all'), findsNothing);
+      expect(find.textContaining('A dash means'), findsNothing);
+    });
+
+    testWidgets('a first cycle stands alone', (tester) async {
+      await overview(tester, page: '/cycles', state: overviewSample(history: false));
+      expect(find.text('Your first pay cycle on record.'), findsOneWidget);
+      expect(line(' to '), findsNothing);
+      expect(line('This cycle, forecast'), findsOneWidget);
+      expect(find.descendant(of: bars, matching: find.text('Now')), findsOneWidget);
+    });
+
+    testWidgets('many cycles start with the latest, and the rest on request', (tester) async {
+      await overview(tester, page: '/cycles', state: withCycles(overviewSample(), 30, days: 7));
+      expect(line(' to '), findsNWidgets(11));
+      expect(
+        find.descendant(of: bars, matching: find.text('21 Oct')),
+        findsOneWidget,
+        reason: 'weekly pay',
+      );
+      expect(find.textContaining('A dash means'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('bills not included')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('money in 97,000, .*short by 1,200')), findsOneWidget);
+
+      final all = find.text('Show all 31 cycles');
+      await tester.ensureVisible(all);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      expect(line(' to '), findsNWidgets(30));
+      expect(find.text('Show the latest 12'), findsOneWidget);
+    });
+
+    testWidgets('cycles from another year say so', (tester) async {
+      await overview(tester, page: '/cycles', state: withCycles(overviewSample(), 10, days: 40));
+      expect(line('2 Nov 2025'), findsOneWidget);
+      expect(line('12 Dec 2025'), findsOneWidget);
+      expect(line('2025'), findsNWidgets(2));
     });
   });
 

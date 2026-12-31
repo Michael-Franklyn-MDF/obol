@@ -88,3 +88,21 @@ AppState overviewSample({bool history = true, int days = 14, int spendMore = 1, 
     ],
   );
 }
+
+/// [state] with [count] finished cycles of [days] days, one of them short and
+/// one with bills kept out of the balance.
+AppState withCycles(AppState state, int count, {int days = 30}) => state.copyWith(
+  finishedCycles: [
+    for (var i = count; i > 0; i--)
+      FinishedCycle(
+        start: addDays('2026-10-28', -days * i),
+        end: addDays('2026-10-28', -days * (i - 1)),
+        moneyIn: 97000,
+        billsPaid: i == 3 ? 0 : 60000,
+        billsCarried: 0,
+        spent: i == 3 ? 95000 : (i == 2 ? 38200 : 35000 - i * 100),
+        left: i == 3 ? 2000 : (i == 2 ? -1200 : 2000 + i * 100),
+        reserveBills: i != 3,
+      ),
+  ],
+);

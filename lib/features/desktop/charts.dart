@@ -676,9 +676,14 @@ class CategoryBars extends StatelessWidget {
 /// Where each cycle's money went, on a blue panel; the running one as it
 /// should end.
 class CycleBars extends StatelessWidget {
-  const CycleBars({super.key, required this.rows, this.count = 6});
+  const CycleBars({super.key, required this.rows, this.count = 6, this.roomy = false});
   final List<CycleRow> rows;
+
+  /// Only the latest ones are drawn.
   final int count;
+
+  /// Taller bars, further apart.
+  final bool roomy;
 
   @override
   Widget build(BuildContext context) {
@@ -728,7 +733,7 @@ class CycleBars extends StatelessWidget {
           '${r.left < 0 ? 'short by ${_money(-r.left)}' : 'left over ${_money(r.left)}'}',
       child: ExcludeSemantics(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+          padding: EdgeInsets.symmetric(vertical: roomy ? 8 : 5),
           child: Row(
             spacing: 10,
             children: [
@@ -742,7 +747,7 @@ class CycleBars extends StatelessWidget {
               ),
               Expanded(
                 child: SizedBox(
-                  height: 20,
+                  height: roomy ? 24 : 20,
                   child: LayoutBuilder(
                     builder: (context, box) => Row(
                       spacing: 2,

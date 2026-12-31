@@ -18,6 +18,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/common.dart';
 import '../onboarding/onboarding_frame.dart';
 import 'charts.dart';
+import 'cycles_page.dart';
 import 'desktop_gate.dart';
 import 'page_parts.dart';
 import 'payday_page.dart';
@@ -288,28 +289,16 @@ class _Content extends StatelessWidget {
                 ),
               ],
             ] else ...[
-              ...switch (page) {
-                OverviewPage.payday => [
-                  Rise(
-                    0,
-                    child: PaydayPage(state: state, today: today),
-                  ),
-                ],
-                OverviewPage.spending => [
-                  Rise(
-                    0,
-                    child: SpendingPage(state: state, today: today),
-                  ),
-                ],
-                OverviewPage.trends => [
-                  Rise(
-                    0,
-                    child: TrendsPage(state: state, today: today),
-                  ),
-                ],
-                _ => [Rise(0, child: PageHeading(_headline(page))), Rise(1, child: _chart(context, page))],
-              },
-              Rise(2, child: NextPage(after: page)),
+              Rise(
+                0,
+                child: switch (page) {
+                  OverviewPage.payday => PaydayPage(state: state, today: today),
+                  OverviewPage.spending => SpendingPage(state: state, today: today),
+                  OverviewPage.trends => TrendsPage(state: state, today: today),
+                  _ => CyclesPage(state: state, today: today),
+                },
+              ),
+              Rise(1, child: NextPage(after: page)),
             ],
           ],
         );

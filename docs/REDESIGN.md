@@ -186,8 +186,9 @@ sentence compares with a cycle that has no data.
 - [x] **D9.6 Spending and Trends.** Categories with biggest expenses,
   this cycle against the last, weekday bars, the daily grid. Every weekday
   shows its average, not only the top one.
-- [ ] **D9.7 Pay cycles.** Bars and table, and how it looks with 0, 1 and
-  12 or more cycles.
+- [x] **D9.7 Pay cycles.** Bars and table, and how it looks with 0, 1 and
+  12 or more cycles. The table says money in rather than income, because it
+  includes what was carried over, and starts with the latest 12.
 - [ ] **Check-in: owner tries it with a real backup.**
 - [ ] **D9.8 Finish.** Keyboard and screen reader (every chart has its figures
   as text), 200% text, reduced motion, offline, window sizes from 840 to

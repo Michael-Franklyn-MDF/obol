@@ -300,6 +300,26 @@ void main() {
       today: '2026-10-30',
     );
     await overview('47-trends-840', overviewSample(long: true), page: '/trends', size: const Size(840, 1400));
+    const tall = Size(1440, 1150);
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview('48-cycles-${theme.name}', overviewSample(), page: '/cycles', size: tall, theme: theme);
+    }
+    await overview('48-cycles-first', overviewSample(history: false), page: '/cycles', size: desk);
+    await overview(
+      '48-cycles-weekly',
+      withCycles(overviewSample(), 30, days: 7),
+      page: '/cycles',
+      size: tall,
+    );
+    await overview(
+      '48-cycles-840',
+      withCycles(overviewSample(), 11),
+      page: '/cycles',
+      size: const Size(840, 1300),
+    );
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await overview('48-cycles-large', overviewSample(), page: '/cycles', size: const Size(1000, 2600));
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
     for (final page in ['payday', 'spending', 'trends', 'cycles']) {
       await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
     }
