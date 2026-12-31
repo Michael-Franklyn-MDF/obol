@@ -577,6 +577,70 @@ void main() {
     });
   });
 
+  testWidgets('a chart can be read day by day from the keyboard or a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await overview(tester, page: '/payday');
+    final chart = find.bySemanticsLabel(RegExp('^Your balance from 28 Oct'));
+    expect(
+      tester.getSemantics(chart),
+      isSemantics(
+        value: 'KSh 84,430, Tue 10 Nov',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+        isFocusable: true,
+      ),
+    );
+    expect(find.text('KSh 84,430'), findsNothing);
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    // Tab gets there on its own, and shows today first.
+    for (var i = 0; i < 30 && find.text('KSh 84,430').evaluate().isEmpty; i++) {
+      await press(LogicalKeyboardKey.tab);
+    }
+    expect(find.text('KSh 84,430'), findsOneWidget);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(find.text('Wed 11 Nov, forecast'), findsOneWidget);
+    await press(LogicalKeyboardKey.end);
+    expect(find.text('Sat 28 Nov, forecast'), findsOneWidget);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(find.text('Sat 28 Nov, forecast'), findsOneWidget);
+    await press(LogicalKeyboardKey.home);
+    expect(tester.getSemantics(chart), isSemantics(hasIncreaseAction: true, hasDecreaseAction: false));
+    await press(LogicalKeyboardKey.tab);
+    expect(find.textContaining('end of day'), findsNothing, reason: 'closes when focus moves on');
+
+    tester.semantics.increase(find.semantics.byLabel(RegExp('^Your balance from 28 Oct')));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(chart), isSemantics(value: 'KSh 83,500, Wed 11 Nov, forecast'));
+    semantics.dispose();
+  });
+
+  testWidgets('the daily grid moves by day and by week', (tester) async {
+    await overview(tester, page: '/trends', state: overviewSample(long: true));
+    for (var i = 0; i < 40; i++) {
+      final focus = FocusManager.instance.primaryFocus?.context;
+      if (focus?.findAncestorWidgetOfExactType<DayGrid>() != null) break;
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    for (final (key, date) in [
+      (LogicalKeyboardKey.arrowUp, 'Mon 9 Nov'),
+      (LogicalKeyboardKey.arrowLeft, 'Mon 2 Nov'),
+      (LogicalKeyboardKey.arrowDown, 'Tue 3 Nov'),
+      (LogicalKeyboardKey.arrowRight, 'Tue 10 Nov'),
+      (LogicalKeyboardKey.home, 'Mon 1 Jun'),
+      (LogicalKeyboardKey.arrowLeft, 'Mon 1 Jun'),
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('$date: KSh'), findsOneWidget);
+    }
+  });
+
   testWidgets('each page leads to the next', (tester) async {
     await overview(tester, page: '/payday');
     for (final label in ['Where it goes', 'What’s changing', 'Past pay cycles', 'Back to the start']) {
@@ -616,6 +680,7 @@ void main() {
     for (final (size, scale) in [
       (const Size(840, 480), 1.0),
       (const Size(840, 480), 2.0),
+      (const Size(1280, 720), 2.0),
       (const Size(1920, 1080), 1.0),
     ]) {
       testWidgets('every page fits: $name, $size, text ×$scale', (tester) async {

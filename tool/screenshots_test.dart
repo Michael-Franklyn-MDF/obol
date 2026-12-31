@@ -320,6 +320,22 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     await overview('48-cycles-large', overviewSample(), page: '/cycles', size: const Size(1000, 2600));
     tester.platformDispatcher.clearTextScaleFactorTestValue();
+    for (final page in ['payday', 'spending', 'trends']) {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await overview(
+        '49-$page-large',
+        overviewSample(long: true),
+        page: '/$page',
+        size: const Size(1000, 2600),
+      );
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await overview(
+        '49-$page-1920',
+        overviewSample(long: true),
+        page: '/$page',
+        size: const Size(1920, 1080),
+      );
+    }
     for (final page in ['payday', 'spending', 'trends', 'cycles']) {
       await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
     }

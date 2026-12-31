@@ -78,7 +78,7 @@ One focused commit or more per step, in this order.
   data, help, settings, recovery, and the segmented control's
   shape. These were not mocked up; they take the
   same parts.
-- [ ] **D9 Desktop.** An overview to look at, not a copy of the phone app. See
+- [x] **D9 Desktop.** An overview to look at, not a copy of the phone app. See
   [Desktop overview](#desktop-overview-d9), steps D9.1 to D9.8.
 - [ ] **D10 Finish.** 200% text (the tablet toolbar overflows at 840 px), reduced motion, screen reader labels, web
   offline check, remove unused styles, update
@@ -99,7 +99,7 @@ One focused commit or more per step, in this order.
 
 Look: "Desktop 2: K + L" in the
 [design canvas](https://claude.ai/artifact/HoN4QhWy7oippuEcShEQgJ), design M.
-Status: planned 2026-12-30, being built.
+Status: built 2026-12-31, not live yet.
 
 ### What it is
 
@@ -189,16 +189,11 @@ sentence compares with a cycle that has no data.
 - [x] **D9.7 Pay cycles.** Bars and table, and how it looks with 0, 1 and
   12 or more cycles. The table says money in rather than income, because it
   includes what was carried over, and starts with the latest 12.
-- [ ] **Check-in: owner tries it with a real backup.**
-- [ ] **D9.8 Finish.** Keyboard and screen reader (every chart has its figures
-  as text), 200% text, reduced motion, offline, window sizes from 840 to
+- [x] **Check-in: owner tries it with a real backup.** Done on 2026-12-31 in a
+  private preview; nothing to change.
+- [x] **D9.8 Finish.** Keyboard and screen reader (every chart can be read day
+  by day), 200% text, reduced motion, offline, window sizes from 840 to
   1920 px, docs and `TESTING.md`.
-
-### To settle
-
-- **Trying it before release.** The live site only updates from `main`, so the
-  check-in needs a private preview. If there is no good way to host one, the
-  check-in uses pictures, and the owner tries it after release.
 
 ## Decisions for the owner
 

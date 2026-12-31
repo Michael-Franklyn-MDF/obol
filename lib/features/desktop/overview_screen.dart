@@ -120,7 +120,11 @@ class OverviewScreen extends StatelessWidget {
   /// Round 44px buttons, between the phone's and the full app's.
   static ThemeData _theme(BuildContext context) {
     final base = Theme.of(context);
+    final c = context.colors;
+    // Drawn just outside the button, so it shows on any of their colours.
+    final ring = BorderSide(color: c.text, width: 2, strokeAlign: 3);
     final style = ButtonStyle(
+      side: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.focused) ? ring : null),
       visualDensity: VisualDensity.standard,
       minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
       shape: const WidgetStatePropertyAll(StadiumBorder()),
@@ -128,6 +132,8 @@ class OverviewScreen extends StatelessWidget {
       textStyle: WidgetStatePropertyAll(Styles.label.copyWith(fontSize: 14)),
     );
     return base.copyWith(
+      // Rows and menu items.
+      focusColor: c.chart.withValues(alpha: 0.28),
       filledButtonTheme: FilledButtonThemeData(style: style.merge(base.filledButtonTheme.style)),
       outlinedButtonTheme: OutlinedButtonThemeData(style: style.merge(base.outlinedButtonTheme.style)),
       textButtonTheme: TextButtonThemeData(style: style.merge(base.textButtonTheme.style)),

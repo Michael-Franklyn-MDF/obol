@@ -124,7 +124,8 @@ overwritten. Users move it with a backup file.
   480 px or larger). `DesktopGate` moves between it and the app when the
   window or the choice changes, but never while an entry or a sheet is open.
   `OverviewPage` lists the pages in its menu; `charts.dart` paints the charts
-  from `insights.dart`, with a sentence for screen readers and details on hover.
+  from `insights.dart`, with a sentence for screen readers and the figures of each day on hover, from
+  the arrow keys or from a screen reader (`_Steps`).
   `PaydayPage` keeps its what if in widget state only, so nothing can save it.
 - `ui/motion.dart`: pages and sheets grow from what was tapped, and fold back
   into it (`growPage`, `GrowSurface`). Wrap tappable things in `TapSource` so

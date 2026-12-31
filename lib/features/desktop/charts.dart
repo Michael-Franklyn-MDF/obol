@@ -4,6 +4,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dates.dart';
@@ -63,6 +64,112 @@ TextPainter _text(String text, Color color, TextScaler scaler, {FontWeight weigh
 
 typedef _Draw = void Function(Canvas canvas, _Plot plot, int? pointed);
 
+/// Lets the days of a chart be stepped through without a mouse: with the arrow
+/// keys, Home and End once it has focus, or with a screen reader, which hears
+/// the figures of each day.
+class _Steps extends StatefulWidget {
+  const _Steps({
+    required this.label,
+    required this.count,
+    required this.pointed,
+    required this.start,
+    required this.figures,
+    required this.onPoint,
+    required this.child,
+    this.onHero = false,
+    this.weekly = false,
+  });
+  final String label;
+  final int count;
+  final int? pointed;
+
+  /// The day it starts from.
+  final int start;
+  final String Function(int index) figures;
+  final ValueChanged<int?> onPoint;
+  final bool onHero;
+
+  /// Set when days run down and weeks run across.
+  final bool weekly;
+  final Widget child;
+
+  @override
+  State<_Steps> createState() => _StepsState();
+}
+
+class _StepsState extends State<_Steps> {
+  bool _focused = false;
+
+  int get _at => math.min(widget.pointed ?? widget.start, widget.count - 1);
+
+  int _clamp(int index) => index.clamp(0, widget.count - 1);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final across = widget.weekly ? 7 : 1;
+    final to = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowRight => _at + across,
+      LogicalKeyboardKey.arrowLeft => _at - across,
+      LogicalKeyboardKey.arrowDown when widget.weekly => _at + 1,
+      LogicalKeyboardKey.arrowUp when widget.weekly => _at - 1,
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => widget.count - 1,
+      _ => null,
+    };
+    if (to == null) return KeyEventResult.ignored;
+    // A week further than there is stays put, rather than changing weekday.
+    if (to >= 0 && to < widget.count) widget.onPoint(to);
+    return KeyEventResult.handled;
+  }
+
+  void _onFocus(bool focused) {
+    setState(() => _focused = focused);
+    widget.onPoint(focused ? _at : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label: widget.label,
+      value: widget.figures(_at),
+      increasedValue: widget.figures(_clamp(_at + 1)),
+      decreasedValue: widget.figures(_clamp(_at - 1)),
+      onIncrease: _at < widget.count - 1 ? () => widget.onPoint(_at + 1) : null,
+      onDecrease: _at > 0 ? () => widget.onPoint(_at - 1) : null,
+      child: Focus(
+        onFocusChange: _onFocus,
+        onKeyEvent: _onKey,
+        child: ExcludeSemantics(
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.passthrough,
+            children: [
+              widget.child,
+              if (_focused)
+                Positioned.fill(
+                  left: -10,
+                  top: -8,
+                  right: -10,
+                  bottom: -8,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: widget.onHero ? c.onHero : c.chart, width: 2),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The frame both day charts share: axis on the left, a marker that follows
 /// the pointer, and the details beside it.
 class _DayChart extends StatefulWidget {
@@ -74,6 +181,7 @@ class _DayChart extends StatefulWidget {
     required this.draw,
     required this.details,
     required this.pointAt,
+    required this.start,
     this.right,
     this.onHero = false,
   });
@@ -92,6 +200,9 @@ class _DayChart extends StatefulWidget {
   final _Draw draw;
   final (String, List<String>) Function(int index) details;
   final double Function(int index) pointAt;
+
+  /// Today, where stepping through the days starts.
+  final int start;
 
   @override
   State<_DayChart> createState() => _DayChartState();
@@ -116,52 +227,57 @@ class _DayChartState extends State<_DayChart> {
     final right = widget.right == null ? 0.0 : _text(widget.right!, c.muted, scaler).width + 10;
     final height = widget.height + line * 2;
 
-    return Semantics(
-      container: true,
-      image: true,
+    return _Steps(
       label: widget.label,
-      child: ExcludeSemantics(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final size = Size(box.maxWidth, height);
-            final plot = _Plot(
-              size,
-              Rect.fromLTRB(left, line / 2, size.width - right, height - line - 10),
-              widget.ticks,
-              widget.count,
-            );
-            final pointed = _pointed != null && _pointed! < widget.count ? _pointed : null;
-            return MouseRegion(
-              onHover: (e) => _point(plot, e.localPosition),
-              onExit: (_) => setState(() => _pointed = null),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (e) => _point(plot, e.localPosition),
-                child: SizedBox.fromSize(
-                  size: size,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: _DayPainter(
-                            plot,
-                            pointed,
-                            axis,
-                            widget.onHero ? c.heroTrack : c.separator,
-                            muted,
-                            widget.draw,
-                          ),
+      count: widget.count,
+      pointed: _pointed,
+      start: widget.start,
+      onHero: widget.onHero,
+      figures: (i) {
+        final (title, lines) = widget.details(i);
+        return [title, ...lines].join(', ');
+      },
+      onPoint: (i) => setState(() => _pointed = i),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final size = Size(box.maxWidth, height);
+          final plot = _Plot(
+            size,
+            Rect.fromLTRB(left, line / 2, size.width - right, height - line - 10),
+            widget.ticks,
+            widget.count,
+          );
+          final pointed = _pointed != null && _pointed! < widget.count ? _pointed : null;
+          return MouseRegion(
+            onHover: (e) => _point(plot, e.localPosition),
+            onExit: (_) => setState(() => _pointed = null),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (e) => _point(plot, e.localPosition),
+              child: SizedBox.fromSize(
+                size: size,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _DayPainter(
+                          plot,
+                          pointed,
+                          axis,
+                          widget.onHero ? c.heroTrack : c.separator,
+                          muted,
+                          widget.draw,
                         ),
                       ),
-                      if (pointed != null) _details(context, plot, pointed),
-                    ],
-                  ),
+                    ),
+                    if (pointed != null) _details(context, plot, pointed),
+                  ],
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -300,6 +416,7 @@ class BalanceChart extends StatelessWidget {
           '${f.ahead.isEmpty ? '.' : ' and heading for ${_money(last.balance)} by payday, ${formatDayMonth(last.date)}'
                     '${before == null ? '' : ', instead of ${_money(before.last.balance)}'}.'}',
       pointAt: (i) => days[i].balance,
+      start: now,
       details: (i) => (
         formatMoney(days[i].balance),
         [
@@ -417,6 +534,7 @@ class PaceChart extends StatelessWidget {
       label:
           'Spending added up day by day. This cycle has reached ${_money(now.last)} on day $day'
           '${before == null ? '.' : '. The last one was at ${_money(beforeAt(day - 1)!)} by then and ended at ${_money(before.last)}.'}',
+      start: day - 1,
       pointAt: (i) => i < now.length ? now[i] : beforeAt(i) ?? now.last,
       details: (i) => (
         'Day ${i + 1}',
@@ -888,9 +1006,13 @@ class _DayGridState extends State<DayGrid> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          container: true,
-          image: true,
+        _Steps(
+          count: days.length,
+          pointed: _pointed,
+          start: days.length - 1,
+          weekly: true,
+          figures: (i) => '${formatShortDate(days[i].date)}, ${_money(days[i].total)}',
+          onPoint: (i) => setState(() => _pointed = i),
           label:
               'What you spent each day from ${formatDayMonth(days.first.date)} to '
               '${formatDayMonth(days.last.date)}. The most was ${_money(biggest.total)} on '
@@ -917,9 +1039,12 @@ class _DayGridState extends State<DayGrid> {
           spacing: Space.l,
           runSpacing: Space.s,
           children: [
-            Text(
-              '${formatShortDate(shown.date)}: ${_money(shown.total)}',
-              style: Styles.small.copyWith(color: c.text),
+            // The grid says the same to a screen reader.
+            ExcludeSemantics(
+              child: Text(
+                '${formatShortDate(shown.date)}: ${_money(shown.total)}',
+                style: Styles.small.copyWith(color: c.text),
+              ),
             ),
             ExcludeSemantics(
               child: Wrap(
