@@ -180,8 +180,9 @@ sentence compares with a cycle that has no data.
 - [x] **D9.4 Frame and Overview.** Side menu, headline panel, four figures and
   a section per question; light and dark. The other four pages open with their
   sentence and chart, and are filled in by the next steps.
-- [ ] **D9.5 To payday and what if.** Balance chart; sliders for daily
+- [x] **D9.5 To payday and what if.** Balance chart; sliders for daily
   spending, one bill's amount and a one-off purchase; leave a bill out; Reset.
+  Any bill can be picked or left out, not only the mockup's rent and wedding.
 - [ ] **D9.6 Spending and Trends.** Categories with biggest expenses,
   this cycle against the last, weekday bars, the daily grid.
 - [ ] **D9.7 Pay cycles.** Bars and table, and how it looks with 0, 1 and

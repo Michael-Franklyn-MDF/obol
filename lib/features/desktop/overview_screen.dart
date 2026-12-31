@@ -19,6 +19,8 @@ import '../../ui/widgets/common.dart';
 import '../onboarding/onboarding_frame.dart';
 import 'charts.dart';
 import 'desktop_gate.dart';
+import 'page_parts.dart';
+import 'payday_page.dart';
 
 /// Picks a backup and shows it, or says why it can't.
 Future<void> openBackupFlow(BuildContext context) async {
@@ -64,22 +66,6 @@ String backupAge(OpenedBackup backup, String today) {
   return backup.time == null ? date : '$date, ${backup.time}';
 }
 
-/// The pages in the side menu. The first is at [overviewPath], the others
-/// under it by name.
-enum OverviewPage {
-  overview('Overview', Icons.space_dashboard_outlined),
-  payday('To payday', Icons.trending_down_rounded),
-  spending('Spending', Icons.donut_large_rounded),
-  trends('Trends', Icons.show_chart_rounded),
-  cycles('Pay cycles', Icons.history_rounded);
-
-  const OverviewPage(this.label, this.icon);
-  final String label;
-  final IconData icon;
-
-  String get path => this == overview ? overviewPath : '$overviewPath/$name';
-}
-
 /// The desktop overview: a phone backup, or the data in this browser, to look
 /// at. Without either it explains how to get a backup here.
 class OverviewScreen extends StatelessWidget {
@@ -108,6 +94,8 @@ class OverviewScreen extends StatelessWidget {
                 child: SingleChildScrollView(
                   key: ValueKey(page),
                   primary: true,
+                  // Lets a panel's glow reach under the menu.
+                  clipBehavior: Clip.none,
                   padding: const EdgeInsets.fromLTRB(0, 20, 20, 48),
                   child: Center(
                     child: ConstrainedBox(
@@ -267,7 +255,6 @@ class _Content extends StatelessWidget {
     final payday = state.cycle!.nextPayday;
     final paydayPassed =
         backup != null && today.compareTo(payday) < 0 && context.store.today.compareTo(payday) >= 0;
-    final others = OverviewPage.values.skip(1);
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -286,9 +273,9 @@ class _Content extends StatelessWidget {
                   ),
                 ),
               ),
-            Rise(0, child: _panel(context, box.maxWidth)),
-            if (page == OverviewPage.overview)
-              for (final (i, p) in others.indexed) ...[
+            if (page == OverviewPage.overview) ...[
+              Rise(0, child: _panel(context, box.maxWidth)),
+              for (final (i, p) in OverviewPage.values.skip(1).indexed) ...[
                 if (i > 0) Divider(height: 1, color: c.separator),
                 Rise(
                   i + 1,
@@ -297,20 +284,24 @@ class _Content extends StatelessWidget {
                     child: _section(context, p, beside),
                   ),
                 ),
-              ]
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: Space.xl),
-                child: Rise(1, child: _chart(context, page, height: 280)),
-              ),
+              ],
+            ] else ...[
+              if (page == OverviewPage.payday)
+                Rise(
+                  0,
+                  child: PaydayPage(state: state, today: today),
+                )
+              else ...[
+                Rise(0, child: PageHeading(_headline(page))),
+                Rise(1, child: _chart(context, page, height: 280)),
+              ],
+              Rise(2, child: NextPage(after: page)),
+            ],
           ],
         );
       },
     );
   }
-
-  /// Keeps `KSh` on the same line as its amount.
-  static String _together(String text) => text.replaceAll('KSh ', 'KSh\u00a0');
 
   Headline _headline(OverviewPage page) => switch (page) {
     OverviewPage.overview => overviewHeadline(state, today),
@@ -323,26 +314,25 @@ class _Content extends StatelessWidget {
   Widget _panel(BuildContext context, double width) {
     final c = context.colors;
     final headline = _headline(page);
-    final first = page == OverviewPage.overview;
-    final size = context.isLargeText || width < 760 ? 40.0 : (first ? 60.0 : 48.0);
+    final size = context.isLargeText || width < 760 ? 40.0 : 60.0;
     final text = Text(
-      _together(headline.text),
+      keepTogether(headline.text),
       style: Styles.body.copyWith(fontSize: 16, color: c.heroMuted),
     );
     return HeroPanel(
       radius: 36,
-      glow: first,
       padding: const EdgeInsets.fromLTRB(32, 34, 32, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (first) ...[text, const SizedBox(height: Space.s)],
+          text,
+          const SizedBox(height: Space.s),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: size * (first ? 12 : 15)),
+            constraints: BoxConstraints(maxWidth: size * 12),
             child: Semantics(
               header: true,
               child: Text(
-                _together(headline.title),
+                keepTogether(headline.title),
                 style: geist(
                   size,
                   FontWeight.w600,
@@ -352,13 +342,8 @@ class _Content extends StatelessWidget {
               ),
             ),
           ),
-          if (first)
-            Padding(padding: const EdgeInsets.only(top: 36), child: _figures(context, width))
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: Space.m, bottom: Space.s),
-              child: text,
-            ),
+          const SizedBox(height: 36),
+          _figures(context, width),
         ],
       ),
     );
@@ -420,13 +405,13 @@ class _Content extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            _together(headline.title),
+            keepTogether(headline.title),
             style: geist(28, FontWeight.w600, height: 1.18, letterSpacing: -0.9),
           ),
         ),
         const SizedBox(height: Space.m),
         Text(
-          _together(headline.text),
+          keepTogether(headline.text),
           style: Styles.body.copyWith(fontSize: 16, height: 1.55, color: c.muted),
         ),
         const SizedBox(height: 20),
@@ -436,21 +421,12 @@ class _Content extends StatelessWidget {
             foregroundColor: WidgetStatePropertyAll(c.text),
           ),
           onPressed: () => context.go(page.path),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 10,
-            children: [
-              Flexible(
-                child: Text(switch (page) {
-                  OverviewPage.payday => 'See the way to payday',
-                  OverviewPage.spending => 'See spending',
-                  OverviewPage.trends => 'See trends',
-                  _ => 'See pay cycles',
-                }),
-              ),
-              const Icon(Icons.arrow_forward_rounded, size: 16),
-            ],
-          ),
+          child: ArrowLabel(switch (page) {
+            OverviewPage.payday => 'Try a what if',
+            OverviewPage.spending => 'See spending',
+            OverviewPage.trends => 'See trends',
+            _ => 'See pay cycles',
+          }),
         ),
       ],
     );
@@ -494,22 +470,17 @@ class _Content extends StatelessWidget {
       );
     }
     final f = forecast(state, today)!;
-    return Material(
-      color: context.colors.surface,
-      borderRadius: BorderRadius.circular(Radii.card),
-      child: Padding(
-        padding: const EdgeInsets.all(Space.xl),
-        child: switch (page) {
-          OverviewPage.payday => BalanceChart(forecast: f, height: height),
-          OverviewPage.spending => CategoryBars(totals: categoryTotals(state, today)),
-          _ => PaceChart(
-            current: currentSpending(state, today)!,
-            previous: previousSpending(state),
-            day: f.day,
-            height: height,
-          ),
-        },
-      ),
+    return PageCard(
+      child: switch (page) {
+        OverviewPage.payday => BalanceChart(forecast: f, height: height),
+        OverviewPage.spending => CategoryBars(totals: categoryTotals(state, today)),
+        _ => PaceChart(
+          current: currentSpending(state, today)!,
+          previous: previousSpending(state),
+          day: f.day,
+          height: height,
+        ),
+      },
     );
   }
 }

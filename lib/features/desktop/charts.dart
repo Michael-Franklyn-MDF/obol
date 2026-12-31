@@ -73,6 +73,7 @@ class _DayChart extends StatefulWidget {
     required this.details,
     required this.pointAt,
     this.right,
+    this.onHero = false,
   });
   final double height;
   final List<double> ticks;
@@ -83,6 +84,9 @@ class _DayChart extends StatefulWidget {
 
   /// Room kept on the right for this label.
   final String? right;
+
+  /// Set on a blue panel, where the ink is pale.
+  final bool onHero;
   final _Draw draw;
   final (String, List<String>) Function(int index) details;
   final double Function(int index) pointAt;
@@ -104,7 +108,8 @@ class _DayChartState extends State<_DayChart> {
     final c = context.colors;
     final scaler = _chartScaler(context);
     final line = scaler.scale(12) * 1.4;
-    final axis = [for (final t in widget.ticks) _text(axisLabel(t), c.muted, scaler)];
+    final muted = widget.onHero ? c.heroMuted : c.muted;
+    final axis = [for (final t in widget.ticks) _text(axisLabel(t), muted, scaler)];
     final left = axis.map((t) => t.width).reduce(math.max) + 14;
     final right = widget.right == null ? 0.0 : _text(widget.right!, c.muted, scaler).width + 10;
     final height = widget.height + line * 2;
@@ -137,7 +142,14 @@ class _DayChartState extends State<_DayChart> {
                     children: [
                       Positioned.fill(
                         child: CustomPaint(
-                          painter: _DayPainter(plot, pointed, axis, c.separator, c.muted, widget.draw),
+                          painter: _DayPainter(
+                            plot,
+                            pointed,
+                            axis,
+                            widget.onHero ? c.heroTrack : c.separator,
+                            muted,
+                            widget.draw,
+                          ),
                         ),
                       ),
                       if (pointed != null) _details(context, plot, pointed),
@@ -157,6 +169,7 @@ class _DayChartState extends State<_DayChart> {
   Widget _details(BuildContext context, _Plot plot, int index) {
     final c = context.colors;
     final (title, lines) = widget.details(index);
+    final (paper, ink) = widget.onHero ? (c.onHero, c.heroTop) : (c.text, c.bg);
     final x = plot.x(index), y = plot.y(widget.pointAt(index));
     final below = y < plot.area.center.dy;
     return Positioned(
@@ -168,12 +181,12 @@ class _DayChartState extends State<_DayChart> {
           child: Container(
             constraints: const BoxConstraints(maxWidth: 240),
             padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: 9),
-            decoration: BoxDecoration(color: c.text, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(12)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: Styles.label.copyWith(color: c.bg)),
-                for (final line in lines) Text(line, style: Styles.small.copyWith(color: c.bg)),
+                Text(title, style: Styles.label.copyWith(color: ink)),
+                for (final line in lines) Text(line, style: Styles.small.copyWith(color: ink)),
               ],
             ),
           ),
@@ -245,9 +258,19 @@ void _bottomLabels(Canvas canvas, _Plot plot, Iterable<(int, TextPainter)> label
 
 /// The balance so far, then where it is heading, bill by bill, to payday.
 class BalanceChart extends StatelessWidget {
-  const BalanceChart({super.key, required this.forecast, this.height = 200});
+  const BalanceChart({
+    super.key,
+    required this.forecast,
+    this.before,
+    this.height = 200,
+    this.onHero = false,
+  });
   final Forecast forecast;
+
+  /// Where things were heading before a what if, drawn as a thin line.
+  final Forecast? before;
   final double height;
+  final bool onHero;
 
   @override
   Widget build(BuildContext context) {
@@ -256,17 +279,24 @@ class BalanceChart extends StatelessWidget {
     final f = forecast;
     final days = [...f.past, ...f.ahead];
     final now = f.past.length - 1;
-    final values = days.map((d) => d.balance);
+    final before = this.before == null ? null : [this.before!.past.last, ...this.before!.ahead];
+    final values = [...days, ...?before].map((d) => d.balance);
     final last = days.last;
+    final (ink, soft, bad, edge) = onHero
+        ? (c.onHero, c.heroMuted, c.heroDanger, c.hero)
+        : (c.chart, c.muted, c.danger, c.surface);
+    final strong = onHero ? c.onHero : c.text;
 
     return _DayChart(
       height: height,
       ticks: axisTicks(values.reduce(math.min), values.reduce(math.max)),
       count: days.length,
+      onHero: onHero,
       label:
           'Your balance from ${formatDayMonth(days.first.date)}. '
           'It is ${_money(f.past.last.balance)} on ${formatDayMonth(f.past.last.date)}'
-          '${f.ahead.isEmpty ? '.' : ' and heading for ${_money(last.balance)} by payday, ${formatDayMonth(last.date)}.'}',
+          '${f.ahead.isEmpty ? '.' : ' and heading for ${_money(last.balance)} by payday, ${formatDayMonth(last.date)}'
+                    '${before == null ? '' : ', instead of ${_money(before.last.balance)}'}.'}',
       pointAt: (i) => days[i].balance,
       details: (i) => (
         formatMoney(days[i].balance),
@@ -277,6 +307,7 @@ class BalanceChart extends StatelessWidget {
             '${formatShortDate(days[i].date)}, forecast'
           else
             '${formatShortDate(days[i].date)}, end of day',
+          if (before != null && i > now) 'Before your what if: ${_money(before[i - now].balance)}',
           for (final b in days[i].bills) '${b.name.isEmpty ? 'Unnamed' : b.name}, ${formatMoney(b.amount)}',
         ],
       ),
@@ -290,6 +321,13 @@ class BalanceChart extends StatelessWidget {
           return path;
         }
 
+        if (before != null) {
+          final path = Path()..moveTo(at(now).dx, at(now).dy);
+          for (final (i, d) in before.indexed.skip(1)) {
+            path.lineTo(plot.x(now + i), plot.y(d.balance));
+          }
+          canvas.drawPath(path, _stroke(soft.withValues(alpha: 0.7), 1.5));
+        }
         final past = through(0, now);
         final ahead = _dashed(through(now, days.length - 1));
         final zero = plot.y(0);
@@ -298,10 +336,10 @@ class BalanceChart extends StatelessWidget {
             ..lineTo(at(now).dx, zero)
             ..lineTo(plot.x(0), zero)
             ..close(),
-          Paint()..color = c.chart.withValues(alpha: 0.12),
+          Paint()..color = ink.withValues(alpha: 0.12),
         );
         // Whatever is below nothing left turns red.
-        for (final (color, top, bottom) in [(c.chart, 0.0, zero), (c.danger, zero, plot.size.height)]) {
+        for (final (color, top, bottom) in [(ink, 0.0, zero), (bad, zero, plot.size.height)]) {
           canvas
             ..save()
             ..clipRect(Rect.fromLTRB(0, top, plot.size.width, bottom))
@@ -311,10 +349,10 @@ class BalanceChart extends StatelessWidget {
         }
         for (var i = now + 1; i < days.length; i++) {
           if (days[i].bills.isNotEmpty) {
-            _dot(canvas, at(i), 5, days[i].balance < 0 ? c.danger : c.chart, c.surface);
+            _dot(canvas, at(i), 5, days[i].balance < 0 ? bad : ink, edge);
           }
         }
-        if (pointed != null && pointed != now) _dot(canvas, at(pointed), 5, c.text, c.surface);
+        if (pointed != null && pointed != now) _dot(canvas, at(pointed), 5, strong, edge);
         _dot(canvas, at(now), 7, c.pop, c.onPop, 2.5);
 
         final bills = [
@@ -322,10 +360,10 @@ class BalanceChart extends StatelessWidget {
             if (days[i].bills.isNotEmpty) (i, days[i].bills.fold(0.0, (n, b) => n + b.amount)),
         ]..sort((a, b) => b.$2.compareTo(a.$2));
         _bottomLabels(canvas, plot, [
-          (now, _text('Today', c.text, scaler, weight: FontWeight.w600)),
-          if (f.ahead.isNotEmpty) (days.length - 1, _text('Payday', c.text, scaler, weight: FontWeight.w600)),
-          (0, _text(formatDayMonth(days.first.date), c.muted, scaler)),
-          for (final (i, _) in bills) (i, _text(formatDayMonth(days[i].date), c.muted, scaler)),
+          (now, _text('Today', strong, scaler, weight: FontWeight.w600)),
+          if (f.ahead.isNotEmpty) (days.length - 1, _text('Payday', strong, scaler, weight: FontWeight.w600)),
+          (0, _text(formatDayMonth(days.first.date), soft, scaler)),
+          for (final (i, _) in bills) (i, _text(formatDayMonth(days[i].date), soft, scaler)),
         ]);
       },
     );

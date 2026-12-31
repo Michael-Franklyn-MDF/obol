@@ -7,6 +7,22 @@ import '../shell.dart' show ModalRouteTracker;
 
 const overviewPath = '/overview';
 
+/// The pages in the side menu. The first is at [overviewPath], the others
+/// under it by name.
+enum OverviewPage {
+  overview('Overview', Icons.space_dashboard_outlined),
+  payday('To payday', Icons.trending_down_rounded),
+  spending('Spending', Icons.donut_large_rounded),
+  trends('Trends', Icons.show_chart_rounded),
+  cycles('Pay cycles', Icons.history_rounded);
+
+  const OverviewPage(this.label, this.icon);
+  final String label;
+  final IconData icon;
+
+  String get path => this == overview ? overviewPath : '$overviewPath/$name';
+}
+
 /// Makes the [DesktopStore] available below it; null outside browsers.
 class DesktopScope extends InheritedNotifier<DesktopStore> {
   const DesktopScope({super.key, required DesktopStore? desktop, required super.child})

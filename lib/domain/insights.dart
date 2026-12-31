@@ -119,6 +119,20 @@ final class WhatIf {
 
   /// Unpaid bills to leave out, by [Bill.key].
   final Set<String> without;
+
+  bool get isEmpty => perDay == null && purchase == 0 && billAmounts.isEmpty && without.isEmpty;
+
+  WhatIf copyWith({
+    double? Function()? perDay,
+    double? purchase,
+    Map<String, double>? billAmounts,
+    Set<String>? without,
+  }) => WhatIf(
+    perDay: perDay == null ? this.perDay : perDay(),
+    purchase: purchase ?? this.purchase,
+    billAmounts: billAmounts ?? this.billAmounts,
+    without: without ?? this.without,
+  );
 }
 
 typedef BalanceDay = ({String date, double balance, List<Bill> bills});

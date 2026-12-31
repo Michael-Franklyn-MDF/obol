@@ -232,6 +232,7 @@ void main() {
       ThemePreference theme = ThemePreference.light,
       Size size = const Size(1440, 1900),
       String page = '',
+      Future<void> Function()? act,
     }) => shot(
       tester,
       name,
@@ -239,6 +240,7 @@ void main() {
       desktop: DesktopStore(MemoryStore()),
       location: '/overview$page',
       size: size,
+      act: act,
     );
     for (final theme in [ThemePreference.light, ThemePreference.dark]) {
       await overview('40-overview-${theme.name}', overviewSample(), theme: theme);
@@ -250,6 +252,23 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     await overview('42-overview-large', overviewSample(), size: const Size(1000, 3600));
     tester.platformDispatcher.clearTextScaleFactorTestValue();
+    Future<void> tryOut(double perDay) async {
+      tester.widget<Slider>(find.byType(Slider).first).onChanged!(perDay);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Include Wedding'));
+    }
+
+    const desk = Size(1440, 900);
+    await overview('44-what-if-light', overviewSample(), page: '/payday', size: desk, act: () => tryOut(500));
+    await overview(
+      '44-what-if-dark',
+      overviewSample(),
+      page: '/payday',
+      size: desk,
+      theme: ThemePreference.dark,
+      act: () => tryOut(1700),
+    );
+    await overview('45-payday-840', overviewSample(), page: '/payday', size: const Size(840, 1300));
     for (final page in ['payday', 'spending', 'trends', 'cycles']) {
       await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
     }

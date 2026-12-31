@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
@@ -9,6 +10,7 @@ import 'package:obol/data/backup_io.dart';
 import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/models.dart';
+import 'package:obol/features/desktop/payday_page.dart';
 import 'package:obol/features/entry/entry_screen.dart';
 
 import '../domain/overview_sample.dart';
@@ -191,17 +193,18 @@ void main() {
   Finder item(String label) => find.descendant(of: menu(), matching: find.text(label));
 
   /// Shows the sample money on a page of the overview.
-  Future<void> overview(
+  Future<AppStore> overview(
     WidgetTester tester, {
     AppState? state,
     Size size = const Size(1440, 900),
     String clock = today,
     double textScale = 1,
+    String page = '',
   }) => pump(
     tester,
     store: AppStore(store: kv, clock: () => clock, initial: state ?? overviewSample()),
     size: size,
-    location: '/overview',
+    location: '/overview$page',
     clock: clock,
     textScale: textScale,
   );
@@ -213,7 +216,7 @@ void main() {
       expect(find.text(figure), findsOneWidget);
     }
     for (final (link, title) in [
-      ('See the way to payday', 'Keep this up and you reach payday with about KSh\u00a07,120.'),
+      ('Try a what if', 'Keep this up and you reach payday with about KSh\u00a07,120.'),
       ('See spending', 'Food & Groceries takes the most. Entertainment fell the furthest.'),
       ('See trends', 'You’ve spent KSh\u00a03,230 less than last time.'),
       ('See pay cycles', 'This could be your best finish since June 2026.'),
@@ -280,6 +283,141 @@ void main() {
     await mouse.moveTo(Offset.zero);
     await tester.pump();
     expect(find.text('KSh 7,120'), findsNothing);
+  });
+
+  group('what if', () {
+    Finder slider(String label) => find.descendant(
+      of: find.ancestor(of: find.text(label), matching: find.byType(MergeSemantics)).first,
+      matching: find.byType(Slider),
+    );
+
+    /// Moves a slider to [to] and lets the page follow.
+    Future<void> slide(WidgetTester tester, String label, double to) async {
+      tester.widget<Slider>(slider(label)).onChanged!(to);
+      await tester.pumpAndSettle();
+    }
+
+    const plain = 'Keep this up and you reach payday with about KSh\u00a07,120.';
+
+    testWidgets('sliders change the headline and chart, and Reset puts them back', (tester) async {
+      final app = await overview(tester, page: '/payday');
+      final before = app.state.toJson().toString();
+      expect(find.text(plain), findsOneWidget);
+      expect(find.text('Thin: before your what if'), findsNothing);
+      expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Reset')).onPressed, isNull);
+
+      await slide(tester, 'You spend a day', 500);
+      expect(find.text('You’d reach payday with KSh\u00a014,430.'), findsOneWidget);
+      expect(find.text('Thin: before your what if'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('heading for KSh 14,430 .*instead of KSh 7,120')), findsOneWidget);
+
+      await slide(tester, 'You spend a day', 1500);
+      await slide(tester, 'You buy something for', 6000);
+      expect(find.text('You’d run out on Wed 25 Nov.'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Reset'));
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text(plain), findsOneWidget);
+      expect(find.text('KSh\u00a0930'), findsOneWidget);
+      expect(app.state.toJson().toString(), before);
+      expect(kv.values, isEmpty, reason: 'nothing is saved');
+    });
+
+    testWidgets('one bill can cost more, and another be left out', (tester) async {
+      await overview(tester, page: '/payday');
+      await slide(tester, 'Rent becomes', 50000);
+      expect(find.text('You’d reach payday with KSh\u00a02,120.'), findsOneWidget);
+      await slide(tester, 'Rent becomes', 45000);
+      expect(find.text(plain), findsOneWidget);
+
+      final wedding = find.bySemanticsLabel('Include Wedding');
+      await tester.ensureVisible(wedding);
+      await tester.tap(wedding);
+      await tester.pumpAndSettle();
+      expect(find.text('You’d reach payday with KSh\u00a012,120.'), findsOneWidget);
+      expect(find.text('Left out'), findsOneWidget);
+
+      await tester.tap(find.text('Wedding'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider('Wedding becomes')).onChanged, isNull, reason: 'it is left out');
+      await tester.tap(wedding);
+      await tester.pumpAndSettle();
+      await slide(tester, 'Wedding becomes', 6000);
+      expect(find.text('You’d reach payday with KSh\u00a06,120.'), findsOneWidget);
+    });
+
+    testWidgets('sliders have a name, an amount, and work from the keyboard', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await overview(tester, page: '/payday');
+      expect(
+        tester.getSemantics(
+          find.ancestor(of: find.text('You spend a day'), matching: find.byType(MergeSemantics)).first,
+        ),
+        isSemantics(label: 'You spend a day', value: 'KSh 930', isSlider: true),
+      );
+      Focus.of(
+        tester.element(
+          find
+              .descendant(
+                of: slider('You buy something for'),
+                matching: find.byType(CompositedTransformTarget),
+              )
+              .first,
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text(plain), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('a what if ends with the page, or with another backup', (tester) async {
+      await overview(tester, page: '/payday');
+      await slide(tester, 'You spend a day', 500);
+      await tester.tap(item('Trends'));
+      await tester.pumpAndSettle();
+      await tester.tap(item('To payday'));
+      await tester.pumpAndSettle();
+      expect(find.text(plain), findsOneWidget);
+
+      await slide(tester, 'You spend a day', 500);
+      await desktop.open(backupFile());
+      await tester.pumpAndSettle();
+      expect(find.text('Thin: before your what if'), findsNothing);
+    });
+
+    testWidgets('only offers what still matters', (tester) async {
+      await overview(tester, page: '/payday', clock: '2026-11-27');
+      expect(find.text('You spend a day'), findsNothing);
+      expect(find.text('You buy something for'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await overview(tester, page: '/payday', clock: '2026-11-28');
+      expect(find.text('What if…'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      final open = overviewSample().copyWith(
+        cycle: () => overviewSample().cycle!.copyWith(reserveBills: false),
+      );
+      await overview(tester, page: '/payday', state: open);
+      expect(find.textContaining('to come'), findsNothing, reason: 'bills were left out from the start');
+    });
+
+    test('sliders end on a round number with room to spare', () {
+      expect([0, 930, 1000, 1348, 2001, 58500].map((v) => sliderMax(v.toDouble())), [
+        100, 1000, 1000, 2000, 2500, 100000, //
+      ]);
+    });
+  });
+
+  testWidgets('each page leads to the next', (tester) async {
+    await overview(tester, page: '/payday');
+    for (final label in ['Where it goes', 'Your trends', 'Past pay cycles', 'Back to the start']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Safe today'), findsOneWidget);
   });
 
   testWidgets('light and dark switch from the menu', (tester) async {
