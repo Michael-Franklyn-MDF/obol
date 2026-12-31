@@ -80,7 +80,7 @@ One focused commit or more per step, in this order.
   same parts.
 - [ ] **D9 Desktop.** An overview to look at, not a copy of the phone app. See
   [Desktop overview](#desktop-overview-d9), steps D9.1 to D9.8.
-- [ ] **D10 Finish.** 200% text, reduced motion, screen reader labels, web
+- [ ] **D10 Finish.** 200% text (the tablet toolbar overflows at 840 px), reduced motion, screen reader labels, web
   offline check, remove unused styles, update
   `ARCHITECTURE.md` and `PRD.md` §6.
 
@@ -177,8 +177,9 @@ sentence compares with a cycle that has no data.
   sentences. Checked against the mockup's sample money.
 - [x] **D9.3 Opening a backup.** Its own store, the first screen (how to export
   on the phone, then Open backup), opening a newer one, bad files, removing it.
-- [ ] **D9.4 Frame and Overview.** Side menu, headline panel, four figures and
-  a section per question; light and dark.
+- [x] **D9.4 Frame and Overview.** Side menu, headline panel, four figures and
+  a section per question; light and dark. The other four pages open with their
+  sentence and chart, and are filled in by the next steps.
 - [ ] **D9.5 To payday and what if.** Balance chart; sliders for daily
   spending, one bill's amount and a one-off purchase; leave a bill out; Reset.
 - [ ] **D9.6 Spending and Trends.** Categories with biggest expenses,

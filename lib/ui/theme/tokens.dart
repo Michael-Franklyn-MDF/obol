@@ -42,6 +42,10 @@ class ObolColors extends ThemeExtension<ObolColors> {
     required this.heroPill,
     required this.heroTrack,
     required this.heroDanger,
+    required this.chart,
+    required this.chartPast,
+    required this.heroChart,
+    required this.heroChartPast,
   });
 
   static const light = ObolColors(
@@ -73,6 +77,10 @@ class ObolColors extends ThemeExtension<ObolColors> {
     heroPill: Color(0x1AFFFFFF),
     heroTrack: Color(0x47FFFFFF),
     heroDanger: Color(0xFFFFCFC9),
+    chart: Color(0xFF1D57A8),
+    chartPast: Color(0xFF8292AB),
+    heroChart: Color(0xFF9CCBFF),
+    heroChartPast: Color(0xFF7488A6),
   );
 
   static const dark = ObolColors(
@@ -104,6 +112,10 @@ class ObolColors extends ThemeExtension<ObolColors> {
     heroPill: Color(0x1AFFFFFF),
     heroTrack: Color(0x47FFFFFF),
     heroDanger: Color(0xFFFFCFC9),
+    chart: Color(0xFF6FA8F0),
+    chartPast: Color(0xFF7D858F),
+    heroChart: Color(0xFF9CCBFF),
+    heroChartPast: Color(0xFF7488A6),
   );
 
   final Color bg;
@@ -153,6 +165,14 @@ class ObolColors extends ThemeExtension<ObolColors> {
   /// Negative amounts on a hero card.
   final Color heroDanger;
 
+  /// Chart marks on [surface]: this cycle, and the last one behind it.
+  final Color chart;
+  final Color chartPast;
+
+  /// Chart marks on a panel, beside [pop].
+  final Color heroChart;
+  final Color heroChartPast;
+
   @override
   ObolColors copyWith() => this;
 
@@ -189,6 +209,10 @@ class ObolColors extends ThemeExtension<ObolColors> {
       heroPill: l(heroPill, other.heroPill),
       heroTrack: l(heroTrack, other.heroTrack),
       heroDanger: l(heroDanger, other.heroDanger),
+      chart: l(chart, other.chart),
+      chartPast: l(chartPast, other.chartPast),
+      heroChart: l(heroChart, other.heroChart),
+      heroChartPast: l(heroChartPast, other.heroChartPast),
     );
   }
 }

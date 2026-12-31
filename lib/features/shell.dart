@@ -174,7 +174,7 @@ class DesktopFrame extends StatelessWidget {
 
   /// Routes shown without the window chrome: first-run screens.
   static bool _bare(String path) =>
-      path.isEmpty || path == '/' || path == '/welcome' || path == '/setup' || path == overviewPath;
+      path.isEmpty || path == '/' || path == '/welcome' || path == '/setup' || path.startsWith(overviewPath);
 
   static String _title(Uri uri) {
     final path = uri.path;

@@ -1069,6 +1069,7 @@ class HeroPanel extends StatelessWidget {
     this.glow = true,
     this.shadow = true,
     this.padding,
+    this.radius,
     this.onTap,
   });
   final Widget child;
@@ -1077,12 +1078,15 @@ class HeroPanel extends StatelessWidget {
   /// The soft light around a main panel in the dark theme.
   final bool shadow;
   final EdgeInsetsGeometry? padding;
+
+  /// Corners other than the usual ones for the window's width.
+  final double? radius;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final corner = context.isWide ? Radii.desktopHero : Radii.hero;
+    final corner = this.radius ?? (context.isWide ? Radii.desktopHero : Radii.hero);
     final radius = BorderRadius.circular(corner);
     return _maybeSource(
       tappable: onTap != null,
@@ -1274,26 +1278,38 @@ class HeroLabel extends StatelessWidget {
 /// A dark tile on a blue panel: a label over an [amount] or a [value] in
 /// words, with an optional note.
 class HeroTile extends StatelessWidget {
-  const HeroTile({super.key, required this.label, this.amount, this.value, this.note, this.color, this.onTap})
-    : assert((amount == null) != (value == null));
+  const HeroTile({
+    super.key,
+    required this.label,
+    this.amount,
+    this.value,
+    this.note,
+    this.color,
+    this.radius,
+    this.onTap,
+  }) : assert((amount == null) != (value == null));
   final String label;
   final double? amount;
   final String? value;
   final String? note;
   final Color? color;
+
+  /// Corners other than the usual ones for the window's width.
+  final double? radius;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(context.isWide ? Radii.desktopSoft : 26);
+    final corner = this.radius ?? (context.isWide ? Radii.desktopSoft : 26.0);
+    final radius = BorderRadius.circular(corner);
     return MergeSemantics(
       child: Semantics(
         button: onTap != null,
         child: _maybeSource(
           tappable: onTap != null,
           color: Color.alphaBlend(c.heroTile, c.heroMid),
-          radius: context.isWide ? Radii.desktopSoft : 26,
+          radius: corner,
           child: Material(
             color: c.heroTile,
             borderRadius: radius,

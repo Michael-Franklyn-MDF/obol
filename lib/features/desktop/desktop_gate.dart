@@ -65,7 +65,7 @@ class _DesktopGateState extends State<DesktopGate> {
     final wanted = DesktopGate.fits(context) && !DesktopScope.read(context)!.usesApp;
     final path = pages.last.matchedLocation;
     if (wanted && _main.contains(path)) return overviewPath;
-    if (!wanted && path == overviewPath) return '/home';
+    if (!wanted && path.startsWith(overviewPath)) return '/home';
     return null;
   }
 

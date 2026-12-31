@@ -27,6 +27,12 @@ import 'ui/theme/app_theme.dart';
 
 const _tabs = {'/home', '/calendar', '/plan', '/activity'};
 
+/// One page whose content changes, so the menu stays put.
+Page<void> _overview(OverviewPage page) => NoTransitionPage(
+  key: const ValueKey('overview'),
+  child: OverviewScreen(page: page),
+);
+
 GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObserver>? observers}) =>
     GoRouter(
       observers: observers,
@@ -41,10 +47,8 @@ GoRouter buildRouter(AppStore store, {String? initialLocation, List<NavigatorObs
       routes: [
         GoRoute(path: '/', redirect: (_, _) => store.hasCycle ? '/home' : '/welcome'),
         GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-        GoRoute(
-          path: overviewPath,
-          pageBuilder: (_, _) => const NoTransitionPage(child: OverviewScreen()),
-        ),
+        for (final page in OverviewPage.values)
+          GoRoute(path: page.path, pageBuilder: (_, _) => _overview(page)),
         GoRoute(path: '/setup', pageBuilder: (_, state) => growPage(state, const SetupFlow())),
         ShellRoute(
           builder: (context, state, child) => AppShell(location: state.uri.path, child: child),

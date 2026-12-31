@@ -10,10 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
 import 'package:obol/data/app_store.dart';
+import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/prefs.dart';
 import 'package:obol/data/storage.dart';
 import 'package:obol/domain/cycle.dart';
 import 'package:obol/domain/models.dart';
+
+import '../test/domain/overview_sample.dart';
 
 const out = String.fromEnvironment('OUT');
 
@@ -63,11 +66,14 @@ Future<void> shot(
   AppStore store, {
   Size size = const Size(390, 844),
   String? location,
+  DesktopStore? desktop,
   Future<void> Function()? act,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2;
-  await tester.pumpWidget(ObolApp(key: UniqueKey(), store: store, initialLocation: location));
+  await tester.pumpWidget(
+    ObolApp(key: UniqueKey(), store: store, desktop: desktop, initialLocation: location),
+  );
   await tester.pumpAndSettle();
   if (act != null) {
     await act();
@@ -217,6 +223,35 @@ void main() {
       for (final page in ['cycle', 'categories', 'data', 'help']) {
         await shot(tester, '32-$page-$n', demo(theme: theme), location: '/settings/$page');
       }
+    }
+    // The desktop overview.
+    Future<void> overview(
+      String name,
+      AppState state, {
+      String today = '2026-11-10',
+      ThemePreference theme = ThemePreference.light,
+      Size size = const Size(1440, 1900),
+      String page = '',
+    }) => shot(
+      tester,
+      name,
+      AppStore(store: MemoryStore(), clock: () => today, initial: state, theme: theme),
+      desktop: DesktopStore(MemoryStore()),
+      location: '/overview$page',
+      size: size,
+    );
+    for (final theme in [ThemePreference.light, ThemePreference.dark]) {
+      await overview('40-overview-${theme.name}', overviewSample(), theme: theme);
+    }
+    await overview('41-overview-first', overviewSample(history: false, days: 3), today: '2026-10-30');
+    await overview('41-overview-short', overviewSample(spendMore: 4));
+    await overview('41-overview-payday', overviewSample(), today: '2026-11-28');
+    await overview('42-overview-840', overviewSample(), size: const Size(840, 2400));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await overview('42-overview-large', overviewSample(), size: const Size(1000, 3600));
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    for (final page in ['payday', 'spending', 'trends', 'cycles']) {
+      await overview('43-$page', overviewSample(), page: '/$page', size: const Size(1366, 650));
     }
     debugDisableShadows = true;
   });

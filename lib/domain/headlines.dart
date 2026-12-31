@@ -57,7 +57,7 @@ Headline overviewHeadline(AppState state, String today) {
   final cycle = state.cycle!;
   final span = 'Your pay cycle so far, ${formatDayMonth(cycle.start)} to ${formatDayMonth(today)}';
   if (today.compareTo(cycle.nextPayday) >= 0) {
-    return Headline('It’s payday. Start the next cycle on your phone.', span);
+    return Headline('It’s payday. Time for the next cycle.', span);
   }
   if (f.runsOut == today) return Headline('You’ve spent more than you had.', span);
   final into = '${_daysInWords(f.day)} in';
@@ -86,8 +86,8 @@ Headline paydayHeadline(AppState state, String today, {WhatIf? what}) {
     return Headline(
       'Payday has come.',
       plain.left < 0
-          ? 'You ended ${_money(plain.left)} short. Start the next cycle on your phone.'
-          : 'You ended with ${_money(plain.left)} left over. Start the next cycle on your phone.',
+          ? 'You ended ${_money(plain.left)} short. Start the next cycle in the app.'
+          : 'You ended with ${_money(plain.left)} left over. Start the next cycle in the app.',
     );
   }
   if (plain.runsOut == today) {

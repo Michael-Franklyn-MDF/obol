@@ -55,6 +55,17 @@ void main() {
         'heroDanger/heroTile on heroGlow': (c.heroDanger, Color.alphaBlend(c.heroTile, c.heroGlow)),
         'heroTop/onHero (chosen pill)': (c.heroTop, c.onHero),
       };
+      final marks = {
+        'chart/surface': (c.chart, c.surface),
+        'chartPast/surface': (c.chartPast, c.surface),
+        for (final (where, bg) in [('heroTop', c.heroTop), ('hero', c.hero)]) ...{
+          'heroChart/$where': (c.heroChart, bg),
+          'heroChartPast/$where': (c.heroChartPast, bg),
+        },
+      };
+      for (final MapEntry(:key, value: (a, b)) in marks.entries) {
+        expect(contrast(a, b), greaterThanOrEqualTo(3), reason: '$name chart mark $key');
+      }
       for (final MapEntry(:key, value: (fg, bg)) in pairs.entries) {
         expect(
           contrast(fg, bg),

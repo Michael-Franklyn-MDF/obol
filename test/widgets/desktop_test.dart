@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obol/app.dart';
@@ -6,8 +8,10 @@ import 'package:obol/data/backup.dart';
 import 'package:obol/data/backup_io.dart';
 import 'package:obol/data/desktop_store.dart';
 import 'package:obol/data/storage.dart';
+import 'package:obol/domain/models.dart';
 import 'package:obol/features/entry/entry_screen.dart';
 
+import '../domain/overview_sample.dart';
 import 'flows_test.dart' show newStore, today;
 
 const laptop = Size(1280, 720);
@@ -95,13 +99,13 @@ void main() {
   testWidgets('removing a backup asks first', (tester) async {
     await desktop.open(backupFile());
     await pump(tester);
-    await tester.tap(find.text('Remove from this computer'));
+    await tester.tap(find.text('Remove backup'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(desktop.backup, isNotNull);
 
-    await tester.tap(find.text('Remove from this computer'));
+    await tester.tap(find.text('Remove backup'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
@@ -182,6 +186,144 @@ void main() {
     expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
     expect(find.text('Desktop overview'), findsNothing);
   });
+
+  Finder menu() => find.bySemanticsLabel('Main navigation');
+  Finder item(String label) => find.descendant(of: menu(), matching: find.text(label));
+
+  /// Shows the sample money on a page of the overview.
+  Future<void> overview(
+    WidgetTester tester, {
+    AppState? state,
+    Size size = const Size(1440, 900),
+    String clock = today,
+    double textScale = 1,
+  }) => pump(
+    tester,
+    store: AppStore(store: kv, clock: () => clock, initial: state ?? overviewSample()),
+    size: size,
+    location: '/overview',
+    clock: clock,
+    textScale: textScale,
+  );
+
+  testWidgets('the overview answers each question and leads to its page', (tester) async {
+    await overview(tester);
+    expect(find.text('Fourteen days in, you’re ahead of last time.'), findsOneWidget);
+    for (final figure in ['Safe today', 'Spent so far', 'Set aside for bills', 'Free until payday']) {
+      expect(find.text(figure), findsOneWidget);
+    }
+    for (final (link, title) in [
+      ('See the way to payday', 'Keep this up and you reach payday with about KSh\u00a07,120.'),
+      ('See spending', 'Food & Groceries takes the most. Entertainment fell the furthest.'),
+      ('See trends', 'You’ve spent KSh\u00a03,230 less than last time.'),
+      ('See pay cycles', 'This could be your best finish since June 2026.'),
+    ]) {
+      expect(find.text(title), findsOneWidget);
+      await tester.ensureVisible(find.text(link));
+      await tester.tap(find.text(link));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Safe today'), findsNothing);
+      await tester.tap(item('Overview'));
+      await tester.pumpAndSettle();
+      expect(find.text('Safe today'), findsOneWidget);
+    }
+  });
+
+  testWidgets('the menu opens every page and marks the open one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await overview(tester);
+    for (final label in ['To payday', 'Spending', 'Trends', 'Pay cycles', 'Overview']) {
+      await tester.tap(item(label));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(item(label)), isSemantics(label: label, isButton: true, isSelected: true));
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('leaves a page under the overview when the window gets small', (tester) async {
+    await overview(tester);
+    await tester.tap(item('Trends'));
+    await tester.pumpAndSettle();
+    await resize(tester, phone);
+    expect(menu(), findsOneWidget); // The phone's own tabs.
+    expect(find.text('Trends'), findsNothing);
+  });
+
+  testWidgets('charts say what they show, and show a day’s figures when pointed at', (tester) async {
+    await overview(tester);
+    final balance = find.bySemanticsLabel(RegExp('^Your balance from 28 Oct'));
+    expect(balance, findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('heading for KSh 7,120 by payday, 28 Nov')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('^Spending added up.*KSh 13,010 on day 14.*KSh 16,240')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Food & Groceries, KSh 6,270, KSh 1,000 less than by this day last time'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('^This cycle, forecast: bills KSh 61,500.*left over KSh 7,120')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(balance);
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getBottomRight(balance) - const Offset(2, 40));
+    await tester.pump();
+    expect(find.text('KSh 7,120'), findsOneWidget);
+    expect(find.text('Sat 28 Nov, forecast'), findsOneWidget);
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(find.text('KSh 7,120'), findsNothing);
+  });
+
+  testWidgets('light and dark switch from the menu', (tester) async {
+    await overview(tester);
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(menu())).brightness, Brightness.dark);
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(menu())).brightness, Brightness.light);
+  });
+
+  testWidgets('a payday that has come leaves out the daily figure', (tester) async {
+    await overview(tester, clock: '2026-11-28');
+    expect(find.text('Safe today'), findsNothing);
+    expect(find.text('Payday is today'), findsOneWidget);
+  });
+
+  for (final (name, state, clock) in [
+    ('the first day, nothing spent', overviewSample(history: false, days: 0), '2026-10-28'),
+    ('running short', overviewSample(spendMore: 4), today),
+    ('long past payday', overviewSample(), '2027-02-01'),
+    (
+      'bills not set aside',
+      overviewSample().copyWith(cycle: () => overviewSample().cycle!.copyWith(reserveBills: false)),
+      today,
+    ),
+  ]) {
+    for (final (size, scale) in [
+      (const Size(840, 480), 1.0),
+      (const Size(840, 480), 2.0),
+      (const Size(1920, 1080), 1.0),
+    ]) {
+      testWidgets('every page fits: $name, $size, text ×$scale', (tester) async {
+        await overview(tester, state: state, clock: clock, size: size, textScale: scale);
+        for (final page in ['To payday', 'Spending', 'Trends', 'Pay cycles']) {
+          await tester.ensureVisible(item(page));
+          await tester.tap(item(page));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: page);
+        }
+      });
+    }
+  }
 
   for (final (size, scale) in [
     (const Size(840, 480), 1.0),

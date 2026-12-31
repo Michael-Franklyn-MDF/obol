@@ -123,6 +123,8 @@ overwritten. Users move it with a backup file.
 - `features/desktop/`: the overview at `/overview`, in browsers only (840 px by
   480 px or larger). `DesktopGate` moves between it and the app when the
   window or the choice changes, but never while an entry or a sheet is open.
+  `OverviewPage` lists the pages in its menu; `charts.dart` paints the charts
+  from `insights.dart`, with a sentence for screen readers and details on hover.
 - `ui/motion.dart`: pages and sheets grow from what was tapped, and fold back
   into it (`growPage`, `GrowSurface`). Wrap tappable things in `TapSource` so
   their shape and colour are used; anything else grows from the finger. Tabs
